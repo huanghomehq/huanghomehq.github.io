@@ -59,6 +59,23 @@ input[type=text]:focus { outline: none; border-color: var(--green); background: 
 .item { min-height: 56px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); font-size: 18px; width: 100%; }
 .item .check { width: 48px; height: 56px; flex: none; padding: 0 0 0 4px; border: 0; background: transparent; display: flex; align-items: center; justify-content: flex-start; }
 .item .label { flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 0 8px 0 15px; border: 0; background: transparent; text-align: left; font-size: 18px; overflow-wrap: anywhere; }
+.item.sel { background: rgba(255,255,255,.035); border-radius: 12px; }
+.pen { width: 44px; height: 44px; flex: none; margin-right: 2px; border: 0; border-radius: 22px; background: transparent; color: var(--faint); opacity: .7; display: flex; align-items: center; justify-content: center; animation: fadein .18s ease-out; }
+.pen:active { background: rgba(255,255,255,.06); opacity: 1; }
+@keyframes fadein { from { opacity: 0; } }
+/* Checked: the circle blooms into a check, the words cross out, then the row slides away */
+.item .box { display: flex; align-items: center; justify-content: center; transition: background .15s, border-color .15s; }
+.item.done .box { background: var(--green); border-color: var(--green); }
+.item.done .label { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--faint); }
+.item.bloom .box { animation: bloom .38s cubic-bezier(.3, 1.6, .5, 1), ring .7s ease-out; }
+@keyframes bloom { 0% { transform: scale(.55); } 100% { transform: scale(1); } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(127, 200, 169, .55); } 100% { box-shadow: 0 0 0 14px rgba(127, 200, 169, 0); } }
+.item.leaving { overflow: hidden; animation: leave .32s ease-in forwards; }
+@keyframes leave { to { opacity: 0; min-height: 0; height: 0; border-bottom-width: 0; transform: translateX(24px); } }
+@media (prefers-reduced-motion: reduce) { .item.bloom .box, .item.leaving, .pen { animation: none; } }
+.mtext { flex: 1 1 auto; min-width: 0; min-height: 48px; padding: 0 14px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text); font-size: 17px; text-align: left; overflow-wrap: anywhere; }
+.day.sel { background: rgba(255,255,255,.035); }
+.day.today.sel { background: #30291B; }
 .item input.edit { flex: 1 1 auto; height: 44px; margin-right: 4px; font-size: 18px; border-color: var(--green); }
 .box { width: 24px; height: 24px; flex: none; border-radius: 12px; border: 2px solid var(--faint); }
 .empty { padding: 28px 4px; font-size: 16px; color: var(--muted); }
@@ -252,52 +269,21 @@ function renderDinners() {
   $('d-sub').innerHTML = esc(weekLabel(days)) +
     '<br><span style="color:var(--muted)">' + (S.loaded ? planned + ' of 7 planned' : 'loading…') + '</span>';
   $('today').disabled = S.week === 0; // already showing this week
-  var box = $('days');
-  // Keep whatever is being typed: only rebuild rows when the week (or the day) changes.
-  var stamp = S.week + '/' + today;
-  if (box.dataset.stamp !== stamp) {
-    box.dataset.stamp = stamp;
-    box.innerHTML = days.map(function (d, i) {
-      var k = ymd(d), isToday = k === today;
-      return '<label class="day' + (isToday ? ' today' : '') + '"><span class="dl"><span class="dow">' + (isToday ? 'Today' : DOW[d.getDay()]) + '</span>' +
-        '<span class="date">' + d.getDate() + '</span></span>' +
-        '<input type="text" data-day="' + k + '" data-i="' + i + '" maxlength="80" enterkeyhint="next" placeholder="What’s for dinner?" aria-label="Dinner on ' + DOW_LONG[d.getDay()] + ', ' + MON[d.getMonth()] + ' ' + d.getDate() + '"></label>';
-    }).join('');
-  }
-  Array.prototype.forEach.call(box.querySelectorAll('input'), function (inp) {
-    if (inp === document.activeElement) return;
-    var v = S.dinners[inp.dataset.day] || '';
-    inp.value = v; inp.dataset.saved = v;
-  });
+  renderDays(PLANNERS.dinners);
   var thisWeek = {};
   days.forEach(function (d) { thisWeek[(S.dinners[ymd(d)] || '').toLowerCase()] = 1; });
   var picks = S.picks.filter(function (p) { return !thisWeek[p.toLowerCase()]; }).slice(0, 6);
   $('picks-wrap').hidden = !picks.length;
   $('picks').innerHTML = picks.map(function (p) { return '<button type="button" class="chip" data-pick="' + esc(p) + '">' + esc(p) + '</button>'; }).join('');
 }
-function saveDinner(inp) {
-  var v = inp.value.trim();
-  if (v === (inp.dataset.saved || '')) return;
-  inp.dataset.saved = v;
-  S.dinners[inp.dataset.day] = v;
-  renderDinners();
-  api('dinner', { day: inp.dataset.day, text: v }, function (r) { if (!r) inp.dataset.saved = ''; });
-}
-$('days').addEventListener('change', function (e) { if (e.target.dataset.day) saveDinner(e.target); });
-$('days').addEventListener('keydown', function (e) {
-  if (e.key !== 'Enter' || !e.target.dataset.day) return;
-  e.preventDefault();
-  saveDinner(e.target);
-  var next = $('days').querySelector('input[data-i="' + (Number(e.target.dataset.i) + 1) + '"]');
-  if (next) next.focus(); else e.target.blur();
-});
 $('picks').addEventListener('click', function (e) {
   var b = e.target.closest('[data-pick]');
   if (!b) return;
-  var open = Array.prototype.filter.call($('days').querySelectorAll('input'), function (i) { return !i.value.trim(); })[0];
+  var P = PLANNERS.dinners;
+  var open = weekDays().map(ymd).filter(function (k) { return !P.get(k) && P.editing !== k && !rowHasFocus(P, k); })[0];
   if (!open) { toast('Every night is planned', false); return; }
-  open.value = b.dataset.pick;
-  saveDinner(open);
+  P.set(open, b.dataset.pick);
+  renderDinners();
 });
 function goWeek(w) {
   if (w === S.week) return;
@@ -341,45 +327,7 @@ function renderLunches() {
   $('l-note').textContent = synced
     ? 'School lunches fill in automatically · others save to the Meals calendar'
     : 'Saved to the Meals calendar · shows on the kitchen screen';
-  var box = $('ldays');
-  var sig = days.map(function (d) { var e = mine[ymd(d)]; return e && e.synced ? 's' : '-'; }).join('');
-  var stamp = S.week + '/' + today + '/' + who + '/' + sig;
-  if (box.dataset.stamp !== stamp) {
-    box.dataset.stamp = stamp;
-    var n = 0;
-    box.innerHTML = days.map(function (d) {
-      var k = ymd(d), isToday = k === today, e = mine[k];
-      var label = '<span class="dl"><span class="dow">' + (isToday ? 'Today' : DOW[d.getDay()]) + '</span><span class="date">' + d.getDate() + '</span></span>';
-      if (e && e.synced) {
-        return '<div class="day' + (isToday ? ' today' : '') + '">' + label +
-          '<span class="fixed"><span>' + esc(e.text) + '</span><span class="tag">School</span></span></div>';
-      }
-      return '<label class="day' + (isToday ? ' today' : '') + '">' + label +
-        '<input type="text" data-day="' + k + '" data-i="' + (n++) + '" maxlength="80" enterkeyhint="next" placeholder="What’s for lunch?" aria-label="' +
-        esc(who || '') + ' lunch on ' + DOW_LONG[d.getDay()] + ', ' + MON[d.getMonth()] + ' ' + d.getDate() + '"></label>';
-    }).join('');
-  }
-  Array.prototype.forEach.call(box.querySelectorAll('input'), function (inp) {
-    if (inp === document.activeElement) return;
-    var e = mine[inp.dataset.day];
-    var v = e && !e.synced ? e.text : '';
-    inp.value = v; inp.dataset.saved = v;
-  });
-}
-function saveLunch(inp) {
-  var who = currentPerson();
-  var v = inp.value.trim();
-  if (!who || v === (inp.dataset.saved || '')) return;
-  inp.dataset.saved = v;
-  S.lunches[who] = S.lunches[who] || {};
-  if (v) S.lunches[who][inp.dataset.day] = { text: v, synced: false };
-  else delete S.lunches[who][inp.dataset.day];
-  renderLunches();
-  api('lunch', { day: inp.dataset.day, who: who, text: v }, function (r, err) {
-    if (r) return;
-    inp.dataset.saved = '';
-    if (/synced/.test(String(err && err.message))) { toast('That day’s school lunch fills in automatically', false); load(); }
-  });
+  renderDays(PLANNERS.lunches);
 }
 $('people').addEventListener('click', function (e) {
   var b = e.target.closest('[data-person]');
@@ -388,38 +336,181 @@ $('people').addEventListener('click', function (e) {
   store('hq.person', S.person);
   renderLunches();
 });
-$('ldays').addEventListener('change', function (e) { if (e.target.dataset.day) saveLunch(e.target); });
-$('ldays').addEventListener('keydown', function (e) {
-  if (e.key !== 'Enter' || !e.target.dataset.day) return;
-  e.preventDefault();
-  saveLunch(e.target);
-  var next = $('ldays').querySelector('input[data-i="' + (Number(e.target.dataset.i) + 1) + '"]');
-  if (next) next.focus(); else e.target.blur();
+/* ---------- day planners (Dinners, Lunches, and any future day-by-day tab) ----------
+ * Empty days are typing boxes: type, Enter jumps to the next empty day.
+ * Planned days show as text: tap for a faint pencil, tap the pencil to edit,
+ * Enter or tap away saves, Escape cancels, clearing it removes it (with Undo). */
+var PLANNERS = {
+  dinners: {
+    box: 'days', what: 'dinner', placeholder: 'What’s for dinner?',
+    stamp: function () { return 'd'; },
+    get: function (k) { return (S.dinners[k] || '').trim(); },
+    locked: function () { return null; },
+    set: function (k, v) {
+      S.dinners[k] = v;
+      api('dinner', { day: k, text: v }, function (r) { if (!r) load(); });
+    },
+    render: function () { renderDinners(); }
+  },
+  lunches: {
+    box: 'ldays', what: 'lunch', placeholder: 'What’s for lunch?',
+    stamp: function () { return 'l/' + currentPerson(); },
+    mine: function (who) { return (who && S.lunches[who]) || {}; },
+    get: function (k) { var e = this.mine(currentPerson())[k]; return e && !e.synced ? e.text : ''; },
+    locked: function (k) { var e = this.mine(currentPerson())[k]; return e && e.synced ? e.text : null; },
+    set: function (k, v, who) {
+      who = who || currentPerson();
+      if (!who) return;
+      S.lunches[who] = S.lunches[who] || {};
+      if (v) S.lunches[who][k] = { text: v, synced: false }; else delete S.lunches[who][k];
+      api('lunch', { day: k, who: who, text: v }, function (r, err) {
+        if (r) return;
+        if (/synced/.test(String(err && err.message))) toast('That day’s school lunch fills in automatically', false);
+        load();
+      });
+    },
+    render: function () { renderLunches(); }
+  }
+};
+function rowHasFocus(P, k) {
+  var row = $(P.box).querySelector('[data-row="' + k + '"]');
+  return !!(row && document.activeElement && document.activeElement.tagName === 'INPUT' && row.contains(document.activeElement));
+}
+/* Updates only the rows that changed, and never one someone is typing in. */
+function renderDays(P) {
+  var box = $(P.box), days = weekDays(), today = ymd(new Date());
+  var stamp = S.week + '/' + today + '/' + P.stamp();
+  if (box.dataset.stamp !== stamp) { box.dataset.stamp = stamp; box.innerHTML = ''; P.selected = P.editing = null; }
+  days.forEach(function (d) {
+    var k = ymd(d), isToday = k === today, text = P.get(k), lock = P.locked(k);
+    var mode = lock !== null ? 'lock' : P.editing === k ? 'edit' : !text ? 'empty' : P.selected === k ? 'sel' : 'text';
+    var sig = mode + '|' + (lock !== null ? lock : text) + '|' + isToday;
+    var row = box.querySelector('[data-row="' + k + '"]');
+    if (row && row.dataset.sig === sig) return;
+    var typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+    if (row && typing && row.contains(document.activeElement) && mode !== 'edit') return; // someone is typing here
+    var label = '<span class="dl"><span class="dow">' + (isToday ? 'Today' : DOW[d.getDay()]) + '</span><span class="date">' + d.getDate() + '</span></span>';
+    var when = DOW_LONG[d.getDay()] + ', ' + MON[d.getMonth()] + ' ' + d.getDate();
+    var cls = 'day' + (isToday ? ' today' : '') + (mode === 'sel' ? ' sel' : '');
+    var html;
+    if (mode === 'lock') {
+      html = '<div class="' + cls + '">' + label + '<span class="fixed"><span>' + esc(lock) + '</span><span class="tag">School</span></span></div>';
+    } else if (mode === 'empty' || mode === 'edit') {
+      html = '<label class="' + cls + '">' + label + '<input type="text" data-day="' + k + '"' + (mode === 'edit' ? ' data-editing' : '') +
+        ' value="' + esc(text) + '" maxlength="80" enterkeyhint="' + (mode === 'edit' ? 'done' : 'next') + '" placeholder="' + esc(P.placeholder) +
+        '" aria-label="' + (mode === 'edit' ? 'Edit ' : '') + esc(P.what) + ' on ' + when + (mode === 'edit' ? ' (clear it to remove)' : '') + '"></label>';
+    } else {
+      html = '<div class="' + cls + '">' + label + '<button type="button" class="mtext" data-mtext aria-expanded="' + (mode === 'sel') + '">' + esc(text) + '</button>' +
+        (mode === 'sel' ? '<button type="button" class="pen" data-pen aria-label="Edit ' + esc(P.what) + ' on ' + when + '">' + PEN + '</button>' : '') + '</div>';
+    }
+    var t = document.createElement('template'); t.innerHTML = html;
+    var el = t.content.firstChild; el.dataset.row = k; el.dataset.sig = sig;
+    if (row) box.replaceChild(el, row); else box.appendChild(el);
+  });
+}
+/* Saves a typed day. advance: move on to the next empty day (planning a new week). */
+function commitDay(P, inp, advance) {
+  var k = inp.dataset.day, v = inp.value.trim(), old = P.get(k);
+  if (P.editing === k) P.editing = null;
+  if (v !== old) {
+    P.set(k, v);
+    if (!v && old) { S.last = { kind: 'meal', planner: P, day: k, text: old, who: P === PLANNERS.lunches ? currentPerson() : null }; toast('Removed “' + old + '”', true); }
+  }
+  // Move focus first (on to the next empty day, or away), so the redraw can replace this row.
+  var next = null;
+  if (advance) {
+    var rows = Array.prototype.slice.call($(P.box).querySelectorAll('[data-row]'));
+    var after = rows.slice(rows.findIndex(function (r) { return r.dataset.row === k; }) + 1);
+    next = after.map(function (r) { return r.querySelector('input'); }).filter(Boolean)[0] || null;
+  }
+  if (next) next.focus(); else if (document.activeElement === inp) inp.blur();
+  P.render();
+}
+Object.keys(PLANNERS).forEach(function (name) {
+  var P = PLANNERS[name], box = $(P.box);
+  box.addEventListener('click', function (e) {
+    var row = e.target.closest('[data-row]');
+    if (!row) return;
+    var k = row.dataset.row;
+    if (e.target.closest('[data-pen]')) {          // pencil: edit in place
+      P.selected = null; P.editing = k; P.render();
+      var inp = box.querySelector('[data-row="' + k + '"] input');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    } else if (e.target.closest('[data-mtext]')) {  // tap a planned day: show (or hide) the pencil
+      P.selected = P.selected === k ? null : k; P.render();
+    }
+  });
+  box.addEventListener('keydown', function (e) {
+    var inp = e.target;
+    if (!inp.dataset || !inp.dataset.day) return;
+    if (e.key === 'Enter') { e.preventDefault(); commitDay(P, inp, !inp.hasAttribute('data-editing')); }
+    else if (e.key === 'Escape' && inp.hasAttribute('data-editing')) { e.preventDefault(); inp.value = P.get(inp.dataset.day); P.editing = null; inp.blur(); P.render(); }
+  });
+  // Tapping away saves; wait a beat so the redraw doesn't steal the next tap's focus.
+  box.addEventListener('focusout', function (e) {
+    var inp = e.target;
+    if (inp.dataset && inp.dataset.day) setTimeout(function () { commitDay(P, inp, false); }, 0);
+  });
 });
 
 /* ---------- shopping lists: Groceries and Costco (separate Google Tasks lists) ---------- */
 var LISTS = {
-  groceries: { pre: '', sub: 'g-sub', api: '', items: [], pending: 0, ready: true },
-  costco: { pre: 'c-', sub: 'c-sub', api: 'costco', items: [], pending: 0, ready: true }
+  groceries: { pre: '', sub: 'g-sub', api: '', items: [], pending: 0, ready: true, leaving: {}, bloomed: {} },
+  costco: { pre: 'c-', sub: 'c-sub', api: 'costco', items: [], pending: 0, ready: true, leaving: {}, bloomed: {} }
 };
 function openItems(L) { return L.items.filter(function (i) { return !i.done; }); }
+var PEN = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+var TICK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10251B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+var LEAVE_AFTER_MS = 2600; // how long a checked item stays (crossed out, tap to undo)
+/* Open items, plus items checked in the last few seconds, kept where they were. */
+function shownItems(L) {
+  var rows = openItems(L).slice();
+  Object.keys(L.leaving).map(function (id) { return L.leaving[id]; })
+    .sort(function (a, b) { return a.index - b.index; })
+    .forEach(function (e) {
+      var cur = L.items.filter(function (i) { return String(i.id) === String(e.item.id); })[0] || e.item;
+      if (cur.done) rows.splice(Math.min(e.index, rows.length), 0, cur);
+    });
+  return rows;
+}
 function renderList(name) {
-  var L = LISTS[name], open = openItems(L);
+  var L = LISTS[name], open = openItems(L), rows = shownItems(L);
   $(L.sub).textContent = (open.length ? open.length + ' to get' : 'All set') + ' · synced with Google Tasks';
   $(L.pre + 'badge').textContent = open.length; $(L.pre + 'badge').hidden = !open.length;
-  $(L.pre + 'list').innerHTML = open.length
-    ? open.map(function (it) {
-        var id = esc(it.id);
-        return '<div class="item" data-id="' + id + '">' +
-          '<button type="button" class="check" data-check aria-label="Check off ' + esc(it.text) + '"><span class="box"></span></button>' +
-          (L.editing === String(it.id)
+  $(L.pre + 'list').innerHTML = rows.length
+    ? rows.map(function (it) {
+        var id = String(it.id), cls = 'item';
+        if (it.done) { cls += ' done'; if (!L.bloomed[id]) { cls += ' bloom'; L.bloomed[id] = 1; } }
+        else if (L.selected === id) cls += ' sel';
+        return '<div class="' + cls + '" data-id="' + esc(id) + '">' +
+          '<button type="button" class="check" data-check aria-pressed="' + !!it.done + '" aria-label="' + (it.done ? 'Put back ' : 'Check off ') + esc(it.text) + '"><span class="box">' + (it.done ? TICK : '') + '</span></button>' +
+          (L.editing === id
             ? '<input type="text" class="edit" data-edit value="' + esc(it.text) + '" maxlength="80" enterkeyhint="done" aria-label="Edit ' + esc(it.text) + ' (clear it to remove)">'
-            : '<button type="button" class="label" data-label aria-label="Edit ' + esc(it.text) + '">' + esc(it.text) + '</button>') +
+            : '<button type="button" class="label" data-label aria-expanded="' + (L.selected === id) + '">' + esc(it.text) + '</button>' +
+              (L.selected === id && !it.done ? '<button type="button" class="pen" data-pen aria-label="Edit ' + esc(it.text) + '">' + PEN + '</button>' : '')) +
           '</div>';
       }).join('')
     : !S.loaded ? '<div class="empty">Loading…</div>'
     : !L.ready ? '<div class="empty">Update the Home HQ Google script to turn on this list.</div>'
     : '<div class="empty">All set — nothing to get.</div>';
+}
+/* After a few seconds a checked item slides away. */
+function scheduleLeave(name, id) {
+  var L = LISTS[name];
+  setTimeout(function () {
+    if (!L.leaving[id]) return;
+    var row = $(L.pre + 'list').querySelector('[data-id="' + CSS.escape(id) + '"]');
+    if (row) row.classList.add('leaving');
+    setTimeout(function () { if (L.leaving[id]) { delete L.leaving[id]; renderList(name); } }, 330);
+  }, LEAVE_AFTER_MS);
+}
+function uncheck(name, it) {
+  var L = LISTS[name], id = String(it.id);
+  delete L.leaving[id]; delete L.bloomed[id];
+  it.done = false;
+  if (S.last && S.last.list === name && S.last.item && String(S.last.item.id) === id) { S.last = null; hideToast(); }
+  renderList(name);
+  sendList(name, 'toggle', { id: it.id, done: 'false' });
 }
 function renderGroceries() { renderList('groceries'); renderList('costco'); }
 function setItems(name, items) {
@@ -455,11 +546,23 @@ Object.keys(LISTS).forEach(function (name) {
     if (!row || e.target.closest('[data-edit]')) return;
     var it = L.items.filter(function (i) { return String(i.id) === row.dataset.id; })[0];
     if (!it || String(it.id).indexOf('tmp') === 0) return; // still saving; try again in a second
-    if (e.target.closest('[data-label]')) { startEdit(name, it); return; } // tap the words: edit
+    var id = String(it.id);
+    if (e.target.closest('[data-pen]')) { L.selected = null; startEdit(name, it); return; } // pencil: edit
+    if (e.target.closest('[data-label]')) {                    // tap the words: show (or hide) the pencil
+      if (it.done) return;
+      L.selected = L.selected === id ? null : id;
+      renderList(name);
+      return;
+    }
     if (L.editing) finishEdit(name, true);
-    it.done = true;                                                    // tap the circle: got it
+    if (it.done) { uncheck(name, it); return; }                // tapped the check again: put it back
+    L.selected = null;
+    it.done = true;                                            // tap the circle: got it
+    it.completed = new Date().toISOString();
+    L.leaving[id] = { item: it, index: shownIndex(L, id) };
     S.last = { list: name, item: it, kind: 'checked' };
     renderList(name);
+    scheduleLeave(name, id);
     toast('Got “' + it.text + '”', true);
     sendList(name, 'toggle', { id: it.id, done: 'true' });
   });
@@ -470,6 +573,25 @@ Object.keys(LISTS).forEach(function (name) {
   });
   $(L.pre + 'list').addEventListener('focusout', function (e) {
     if (e.target.matches('[data-edit]')) finishEdit(name, true);
+  });
+});
+
+/* Where a row sits on screen right now (so a checked item stays in place until it leaves). */
+function shownIndex(L, id) {
+  var rows = $(L.pre + 'list').querySelectorAll('[data-id]');
+  for (var i = 0; i < rows.length; i++) if (rows[i].dataset.id === id) return i;
+  return 0;
+}
+/* Tapping anywhere outside a list hides its pencil. */
+document.addEventListener('click', function (e) {
+  if (!e.target.isConnected) return; // the list was just redrawn by its own tap handler
+  Object.keys(LISTS).forEach(function (name) {
+    var L = LISTS[name];
+    if (L.selected && !e.target.closest('#' + L.pre + 'list')) { L.selected = null; renderList(name); }
+  });
+  Object.keys(PLANNERS).forEach(function (name) {
+    var P = PLANNERS[name];
+    if (P.selected && !e.target.closest('#' + P.box)) { P.selected = null; P.render(); }
   });
 });
 
@@ -508,6 +630,7 @@ $('toast-undo').addEventListener('click', function () {
   hideToast();
   if (!last) return;
   S.last = null;
+  if (last.kind === 'meal') { last.planner.set(last.day, last.text, last.who); last.planner.render(); return; }
   var L = LISTS[last.list];
   if (last.kind === 'removed') { // put it back (as a new item)
     L.items.unshift({ id: 'tmp' + (++S.tmp), text: last.item.text, done: false });
@@ -515,9 +638,7 @@ $('toast-undo').addEventListener('click', function () {
     sendList(last.list, 'add', { text: last.item.text });
     return;
   }
-  last.item.done = false;
-  renderList(last.list);
-  sendList(last.list, 'toggle', { id: last.item.id, done: 'false' });
+  uncheck(last.list, last.item);
 });
 
 /* ---------- toast, tabs, refresh ---------- */
