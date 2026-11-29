@@ -56,7 +56,10 @@ input[type=text]:focus { outline: none; border-color: var(--green); background: 
 .addrow input { height: 52px; border-radius: 14px; border-color: var(--edge); }
 .plus { width: 52px; height: 52px; flex: none; border-radius: 14px; border: 0; background: var(--green); display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .list { display: flex; flex-direction: column; }
-.item { min-height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; font-size: 18px; width: 100%; }
+.item { min-height: 56px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); font-size: 18px; width: 100%; }
+.item .check { width: 48px; height: 56px; flex: none; padding: 0 0 0 4px; border: 0; background: transparent; display: flex; align-items: center; justify-content: flex-start; }
+.item .label { flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 0 8px 0 15px; border: 0; background: transparent; text-align: left; font-size: 18px; overflow-wrap: anywhere; }
+.item input.edit { flex: 1 1 auto; height: 44px; margin-right: 4px; font-size: 18px; border-color: var(--green); }
 .box { width: 24px; height: 24px; flex: none; border-radius: 12px; border: 2px solid var(--faint); }
 .empty { padding: 28px 4px; font-size: 16px; color: var(--muted); }
 nav { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px 12px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--sunk); }
@@ -405,7 +408,15 @@ function renderList(name) {
   $(L.sub).textContent = (open.length ? open.length + ' to get' : 'All set') + ' · synced with Google Tasks';
   $(L.pre + 'badge').textContent = open.length; $(L.pre + 'badge').hidden = !open.length;
   $(L.pre + 'list').innerHTML = open.length
-    ? open.map(function (it) { return '<button type="button" class="item" data-id="' + esc(it.id) + '" aria-label="Check off ' + esc(it.text) + '"><span class="box"></span>' + esc(it.text) + '</button>'; }).join('')
+    ? open.map(function (it) {
+        var id = esc(it.id);
+        return '<div class="item" data-id="' + id + '">' +
+          '<button type="button" class="check" data-check aria-label="Check off ' + esc(it.text) + '"><span class="box"></span></button>' +
+          (L.editing === String(it.id)
+            ? '<input type="text" class="edit" data-edit value="' + esc(it.text) + '" maxlength="80" enterkeyhint="done" aria-label="Edit ' + esc(it.text) + ' (clear it to remove)">'
+            : '<button type="button" class="label" data-label aria-label="Edit ' + esc(it.text) + '">' + esc(it.text) + '</button>') +
+          '</div>';
+      }).join('')
     : !S.loaded ? '<div class="empty">Loading…</div>'
     : !L.ready ? '<div class="empty">Update the Home HQ Google script to turn on this list.</div>'
     : '<div class="empty">All set — nothing to get.</div>';
@@ -414,7 +425,7 @@ function renderGroceries() { renderList('groceries'); renderList('costco'); }
 function setItems(name, items) {
   var L = LISTS[name];
   L.ready = Array.isArray(items);
-  if (!L.pending) { L.items = items || []; renderList(name); }
+  if (!L.pending && !L.editing) { L.items = items || []; renderList(name); } // don't redraw under someone typing
 }
 function sendList(name, call, params) {
   var L = LISTS[name];
@@ -422,7 +433,7 @@ function sendList(name, call, params) {
   if (L.api) params.list = L.api;
   api(call, params, function (list) {
     L.pending--;
-    if (list && !L.pending) { L.items = list; renderList(name); }
+    if (list && !L.pending && !L.editing) { L.items = list; renderList(name); }
   });
 }
 Object.keys(LISTS).forEach(function (name) {
@@ -440,22 +451,71 @@ Object.keys(LISTS).forEach(function (name) {
     sendList(name, 'add', { text: text });
   });
   $(L.pre + 'list').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-id]');
-    if (!b) return;
-    var it = L.items.filter(function (i) { return String(i.id) === b.dataset.id; })[0];
+    var row = e.target.closest('[data-id]');
+    if (!row || e.target.closest('[data-edit]')) return;
+    var it = L.items.filter(function (i) { return String(i.id) === row.dataset.id; })[0];
     if (!it || String(it.id).indexOf('tmp') === 0) return; // still saving; try again in a second
-    it.done = true;
-    S.last = { list: name, item: it };
+    if (e.target.closest('[data-label]')) { startEdit(name, it); return; } // tap the words: edit
+    if (L.editing) finishEdit(name, true);
+    it.done = true;                                                    // tap the circle: got it
+    S.last = { list: name, item: it, kind: 'checked' };
     renderList(name);
     toast('Got “' + it.text + '”', true);
     sendList(name, 'toggle', { id: it.id, done: 'true' });
   });
+  $(L.pre + 'list').addEventListener('keydown', function (e) {
+    if (!e.target.matches('[data-edit]')) return;
+    if (e.key === 'Enter') { e.preventDefault(); finishEdit(name, true); }
+    else if (e.key === 'Escape') { e.preventDefault(); finishEdit(name, false); }
+  });
+  $(L.pre + 'list').addEventListener('focusout', function (e) {
+    if (e.target.matches('[data-edit]')) finishEdit(name, true);
+  });
 });
+
+/* ---------- editing a list item: tap its words, change, Enter (clear it to remove) ---------- */
+function startEdit(name, it) {
+  var L = LISTS[name];
+  if (L.editing) finishEdit(name, true);
+  L.editing = String(it.id);
+  renderList(name);
+  var box = $(L.pre + 'list').querySelector('[data-edit]');
+  if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+}
+function finishEdit(name, save) {
+  var L = LISTS[name];
+  if (!L.editing) return;
+  var id = L.editing;
+  var box = $(L.pre + 'list').querySelector('[data-edit]');
+  var text = box ? box.value.trim() : '';
+  L.editing = null; // before re-rendering, so the box's blur doesn't save twice
+  var it = L.items.filter(function (i) { return String(i.id) === id; })[0];
+  if (!it || !save || text === it.text) { renderList(name); return; }
+  if (!text) {
+    L.items = L.items.filter(function (i) { return i !== it; });
+    S.last = { list: name, item: it, kind: 'removed' };
+    renderList(name);
+    toast('Removed “' + it.text + '”', true);
+  } else {
+    it.text = text;
+    renderList(name);
+  }
+  sendList(name, 'edit', { id: id, text: text });
+}
+
 $('toast-undo').addEventListener('click', function () {
   var last = S.last;
   hideToast();
   if (!last) return;
-  last.item.done = false; S.last = null;
+  S.last = null;
+  var L = LISTS[last.list];
+  if (last.kind === 'removed') { // put it back (as a new item)
+    L.items.unshift({ id: 'tmp' + (++S.tmp), text: last.item.text, done: false });
+    renderList(last.list);
+    sendList(last.list, 'add', { text: last.item.text });
+    return;
+  }
+  last.item.done = false;
   renderList(last.list);
   sendList(last.list, 'toggle', { id: last.item.id, done: 'false' });
 });
