@@ -400,3 +400,7 @@ h1 { margin: 0; font-size: 48px; font-weight: 700; }
 .name-play .side-thin { width: 140px; justify-content: flex-end; }
 .name-play .main { flex: 1; }
 .name-svg { width: 100%; height: 100%; }
+
+/* v1.22: boxes beside tracing jump to that letter */
+.name-row .tile.jump { font: inherit; font-weight: 700; cursor: pointer; border: none; }
+.name-row .tile.jump:active { transform: scale(0.94); }

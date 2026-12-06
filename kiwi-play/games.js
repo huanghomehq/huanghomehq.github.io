@@ -71,14 +71,14 @@
     const list = kind === 'name' ? name : kind === 'abc' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('') : week;
     const key = kind === 'name' ? 'iName' : kind === 'abc' ? 'iAbc' : 'iWeek';
     const k = (ctx.prog[key] || 0) % list.length, L = list[k];
-    return { list, k, L, caption: kind === 'name' && k === 0 ? L + ' is for ' + ctx.lessons.name : cap(wordFor(L)), done: () => { ctx.prog[key] = k + 1; ctx.prog.n = n + 1; } };
+    return { list, k, L, caption: kind === 'name' && k === 0 ? L + ' is for ' + ctx.lessons.name : cap(wordFor(L)), done: () => { ctx.prog[key] = k + 1; ctx.prog.n = n + 1; }, jump: (i) => { ctx.prog[key] = i; } };
   }
   // One tracing game for numbers: takes turns between this week's numbers and 0-9 in order.
   function chooseNumber(ctx) {
     const week = (ctx.lessons.traceNumbers && ctx.lessons.traceNumbers.length) ? ctx.lessons.traceNumbers.map(String) : ['8', '9'];
     const n = ctx.prog.n || 0, inOrd = n % 2 === 1, list = inOrd ? '0123456789'.split('') : week, key = inOrd ? 'iAll' : 'i';
     const k = (ctx.prog[key] || 0) % list.length, L = list[k];
-    return { list, k, L, caption: 'The number ' + L, done: () => { ctx.prog[key] = k + 1; ctx.prog.n = n + 1; } };
+    return { list, k, L, caption: 'The number ' + L, done: () => { ctx.prog[key] = k + 1; ctx.prog.n = n + 1; }, jump: (i) => { ctx.prog[key] = i; } };
   }
   // Tracing engine. glyphs: [{ ch, dx }] laid out left to right in one picture. Strokes are traced in order, in the
   // direction the class sheet shows; the voice says the sheet's word for each stroke as it starts.
@@ -143,7 +143,7 @@
     return { restart() { si = 0; idx = 0; cur = null; ink = []; draw(); }, firstSay: () => strokeSay(0) };
   }
 
-  const makeTrace = (id, area, title, choose) => ({
+  const makeTrace = (id, area, title, choose) => { const game = {
     id, area, title,
     render(ctx) {
       const c = choose(ctx), name = c.list, k = c.k, L = c.L;
@@ -153,7 +153,12 @@
       const main = wrap.querySelector('.main'), side = wrap.querySelector('.side');
       const row = $('<div class="name-row"></div>');
       const from = name.length > 9 ? Math.max(0, Math.min(k - 4, name.length - 9)) : 0;
-      name.slice(from, from + 9).forEach((ch, j) => { const i = from + j; row.appendChild($('<div class="tile ' + (i === k ? 'on' : i < k ? 'did' : '') + '">' + ch + '</div>')); });
+      // Tap a box to jump straight to that letter or number.
+      name.slice(from, from + 9).forEach((ch, j) => {
+        const i = from + j, t = $('<button class="tile jump ' + (i === k ? 'on' : i < k ? 'did' : '') + '" aria-label="' + ch + '">' + ch + '</button>');
+        if (i !== k && c.jump) t.addEventListener('click', () => { c.jump(i); ctx.saveProg(); game.render(ctx); });
+        row.appendChild(t);
+      });
       side.appendChild(row);
       side.appendChild($('<div class="card big-letter"><div class="glyph">' + L + '</div><div>' + c.caption + '</div></div>'));
       const again = $('<button class="kid-btn plain wide" aria-label="Start over">' + ART.icon.restart + '</button>');
@@ -167,7 +172,7 @@
       ctx.say(intro());
       ctx.winText = 'You traced ' + (isDigit(L) ? 'the number ' : '') + L + '!';
     }
-  });
+  }; return game; };
 
   // "I can write my name": the whole name in capitals, traced letter by letter, left to right (like the class name sheet).
   const myName = {
