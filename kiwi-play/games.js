@@ -65,7 +65,7 @@
   // Letters alternate between the class's letters of the week and his name.
   // One tracing game for letters: takes turns between this week's letters, the letters of his name (if set), and the whole A-Z in order.
   function chooseLetter(ctx) {
-    const week = (ctx.lessons.traceLetters && ctx.lessons.traceLetters.length) ? ctx.lessons.traceLetters : ['U', 'H'];
+    const week = ((ctx.lessons.traceLetters && ctx.lessons.traceLetters.length) ? ctx.lessons.traceLetters : ['U', 'H']).map((c) => String(c).toUpperCase()).filter((c) => LETTERS[c]); // capitals only
     const name = (ctx.lessons.nameLetters && ctx.lessons.nameLetters.length) ? ctx.lessons.nameLetters : [];
     const n = ctx.prog.n || 0, turns = name.length ? ['week', 'name', 'abc'] : ['week', 'abc'], kind = turns[n % turns.length];
     const list = kind === 'name' ? name : kind === 'abc' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('') : week;
@@ -114,26 +114,30 @@
       if (down && pid !== null && e.pointerId !== pid) return; // a second touch (resting hand) while tracing: ignore it quietly
       const p = pt(e), s = strokes[si], u = unit();
       if (idx === 0) {
-        if (near(p, s.p[0], Math.max(13, 46 * u))) cur = s.p;
+        if (near(p, s.p[0], Math.max(16, 72 * u))) cur = s.p;
         else { misses++; ctx.msg('Start on the yellow dot.'); return; }
-      } else if (!near(p, cur[idx], Math.max(15, 52 * u))) { ctx.msg('Keep going from the yellow dot.'); return; }
+      } else if (!near(p, cur[idx], Math.max(18, 85 * u))) { ctx.msg('Keep going from the yellow dot.'); return; }
       down = true; pid = e.pointerId; ink = [p]; try { svg.setPointerCapture(e.pointerId); } catch (err) {} draw();
     });
     svg.addEventListener('pointermove', (e) => {
       if (!down || e.pointerId !== pid) return;
       const p = pt(e); ink.push(p);
-      let best = -1, bd = Math.max(12, 42 * unit());
-      for (let j = idx + 1; j <= Math.min(idx + 9, cur.length - 1); j++) { const d = Math.hypot(p[0] - cur[j][0], p[1] - cur[j][1]); if (d < bd) { bd = d; best = j; } }
+      let best = -1, bd = Math.max(15, 75 * unit()); // forgiving: the finger can wander well off the line
+      for (let j = idx + 1; j <= Math.min(idx + 16, cur.length - 1); j++) { const d = Math.hypot(p[0] - cur[j][0], p[1] - cur[j][1]); if (d < bd) { bd = d; best = j; } }
       if (best > idx) idx = best;
-      if (idx >= cur.length - 2) {
+      if (idx >= cur.length - 1 - Math.max(2, Math.round(cur.length * 0.12))) finishStroke();
+      draw();
+    });
+    function finishStroke() {
+      {
         const was = strokes[si]; si++; idx = 0; cur = null; down = false; ink = [];
         if (si >= strokes.length) { draw(); hooks.done(misses); return; }
         if (strokes[si].g !== was.g) { if (hooks.letterDone) hooks.letterDone(was.g); ctx.msg(hooks.nextLetterSay(strokes[si].g) + ' ' + strokeSay(si)); }
         else ctx.msg(strokeSay(si) || 'Good! Now line ' + (strokes[si].k + 1) + '.');
       }
-      draw();
-    });
-    const up = (e) => { if (pid !== null && e.pointerId !== pid) return; down = false; pid = null; ink = []; draw(); };
+    }
+    // Lifting the finger after most of a line counts as finishing it (he doesn't have to hit the very end).
+    const up = (e) => { if (pid !== null && e.pointerId !== pid) return; const wasDown = down; down = false; pid = null; ink = []; if (wasDown && cur && idx > 0 && (idx >= cur.length * 0.7 || Math.hypot(cur[idx][0] - cur[cur.length - 1][0], cur[idx][1] - cur[cur.length - 1][1]) < 70 * unit())) { finishStroke(); } draw(); };
     svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
     draw();
     return { restart() { si = 0; idx = 0; cur = null; ink = []; draw(); }, firstSay: () => strokeSay(0) };
@@ -373,7 +377,7 @@
   const makeSpy = (id, area, title, listKey, fallback, pool, noun) => ({
     id, area, title,
     render(ctx) {
-      const list = (ctx.lessons[listKey] && ctx.lessons[listKey].length) ? ctx.lessons[listKey].map(String) : fallback;
+      const list = (ctx.lessons[listKey] && ctx.lessons[listKey].length) ? ctx.lessons[listKey].map((c) => String(c).toUpperCase()) : fallback; // capitals only
       // mostly this week's letters/numbers, sometimes any other one for variety
       const T = Math.random() < 0.35 ? pool[Math.floor(Math.random() * pool.length)] : list[(ctx.prog.i || 0) % list.length]; ctx.prog.i = (ctx.prog.i || 0) + 1; ctx.saveProg();
       const others = pool.split('').filter((c) => c !== T);
@@ -641,7 +645,7 @@
     id: 'hidden', area: 'puzzles', title: 'Hidden pictures',
     render(ctx) {
       const names = Object.keys(SCENES), scene = SCENES[names[(ctx.prog.i || 0) % names.length]]; ctx.prog.i = (ctx.prog.i || 0) + 1; ctx.saveProg();
-      const letters = (ctx.lessons.spyLetters && ctx.lessons.spyLetters.length) ? ctx.lessons.spyLetters : ['U'];
+      const letters = (ctx.lessons.spyLetters && ctx.lessons.spyLetters.length) ? ctx.lessons.spyLetters.map((c) => String(c).toUpperCase()) : ['U'];
       const letter = letters[Math.floor(Math.random() * letters.length)];
       const objs = shuffle(Object.keys(OBJ)).slice(0, 4).concat(['letter']);
       const spots = shuffle(scene.spots).slice(0, objs.length);
