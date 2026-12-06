@@ -17,44 +17,35 @@
   function line(x0, y0, x1, y1) { const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2)); const p = []; for (let i = 0; i <= n; i++) p.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); return p; }
   function arc(cx, cy, r, a0, a1) { const n = Math.max(3, Math.ceil(Math.abs(a1 - a0) / 6)); const p = []; for (let i = 0; i <= n; i++) { const t = (a0 + (a1 - a0) * i / n) * Math.PI / 180; p.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } return p; }
   const cat = (...parts) => parts.reduce((a, b) => a.concat(a.length ? b.slice(1) : b), []);
+  // Capital letters follow the class sheet "Capital Letter Formations": same stroke order, direction and count.
+  // `say` is the sheet's word for each stroke (Big Line, Little Line, Big Curve, Little Curve, Turn, Go around).
   const LETTERS = {
-    J: [{ p: cat(line(62, 10, 62, 64), arc(44, 64, 18, 0, 160)) }, { p: line(38, 10, 86, 10), rev: true }],
-    a: [{ p: cat(arc(50, 60, 20, -30, -390), line(70, 40, 70, 80)) }],
-    y: [{ p: line(30, 40, 50, 80) }, { p: line(70, 40, 40, 105) }],
-    d: [{ p: cat(arc(45, 60, 20, -30, -390), line(65, 10, 65, 80)) }],
-    e: [{ p: cat(line(30, 60, 70, 60), arc(50, 60, 20, 0, -315)) }],
-    n: [{ p: line(32, 40, 32, 80) }, { p: cat(line(32, 80, 32, 56), arc(50, 56, 18, 180, 360), line(68, 56, 68, 80)) }],
-    m: [{ p: line(22, 40, 22, 80) }, { p: cat(line(22, 80, 22, 54), arc(36, 54, 14, 180, 360), line(50, 54, 50, 80)) }, { p: cat(line(50, 80, 50, 54), arc(64, 54, 14, 180, 360), line(78, 54, 78, 80)) }],
-    o: [{ p: arc(50, 60, 20, -90, -450) }],
-    c: [{ p: arc(50, 60, 20, -40, -320) }],
-    s: [{ p: cat(arc(50, 50, 10, -20, -270), arc(50, 70, 10, -90, 160)) }],
-    t: [{ p: line(50, 18, 50, 80) }, { p: line(36, 40, 64, 40), rev: true }],
-    L: [{ p: cat(line(34, 10, 34, 80), line(34, 80, 74, 80)) }],
-    T: [{ p: line(50, 10, 50, 80) }, { p: line(24, 10, 76, 10), rev: true }],
-    I: [{ p: line(50, 10, 50, 80) }, { p: line(34, 10, 66, 10), rev: true }, { p: line(34, 80, 66, 80), rev: true }],
-    O: [{ p: arc(50, 45, 32, -90, -450) }],
-    C: [{ p: arc(52, 45, 32, -40, -320) }],
-    U: [{ p: cat(line(30, 10, 30, 58), arc(50, 58, 20, 180, 0), line(70, 58, 70, 10)) }],
-    H: [{ p: line(28, 10, 28, 80) }, { p: line(72, 10, 72, 80) }, { p: line(28, 45, 72, 45), rev: true }],
-    E: [{ p: line(32, 10, 32, 80) }, { p: line(32, 10, 72, 10), rev: true }, { p: line(32, 45, 64, 45), rev: true }, { p: line(32, 80, 72, 80), rev: true }],
-    F: [{ p: line(32, 10, 32, 80) }, { p: line(32, 10, 72, 10), rev: true }, { p: line(32, 45, 64, 45), rev: true }],
-    A: [{ p: line(50, 10, 24, 80) }, { p: line(50, 10, 76, 80) }, { p: line(34, 54, 66, 54), rev: true }],
-    B: [{ p: line(30, 10, 30, 80) }, { p: cat(line(30, 10, 52, 10), arc(52, 27.5, 17.5, -90, 90), line(52, 45, 30, 45)) }, { p: cat(line(30, 45, 55, 45), arc(55, 62.5, 17.5, -90, 90), line(55, 80, 30, 80)) }],
-    D: [{ p: line(30, 10, 30, 80) }, { p: cat(line(30, 10, 42, 10), arc(42, 45, 35, -90, 90), line(42, 80, 30, 80)) }],
-    G: [{ p: cat(arc(52, 45, 32, -40, -360), line(84, 45, 60, 45)) }],
-    K: [{ p: line(30, 10, 30, 80) }, { p: line(72, 10, 30, 50) }, { p: line(44, 37, 72, 80) }],
-    M: [{ p: line(22, 80, 22, 10) }, { p: cat(line(22, 10, 50, 52), line(50, 52, 78, 10)) }, { p: line(78, 10, 78, 80) }],
-    N: [{ p: line(28, 80, 28, 10) }, { p: line(28, 10, 72, 80) }, { p: line(72, 80, 72, 10) }],
-    P: [{ p: line(30, 10, 30, 80) }, { p: cat(line(30, 10, 52, 10), arc(52, 27.5, 17.5, -90, 90), line(52, 45, 30, 45)) }],
-    Q: [{ p: arc(50, 45, 32, -90, -450) }, { p: line(58, 58, 80, 82) }],
-    R: [{ p: line(30, 10, 30, 80) }, { p: cat(line(30, 10, 52, 10), arc(52, 27.5, 17.5, -90, 90), line(52, 45, 30, 45)) }, { p: line(46, 45, 72, 80) }],
-    S: [{ p: cat(arc(50, 27.5, 17.5, -20, -270), arc(50, 62.5, 17.5, -90, 160)) }],
-    V: [{ p: cat(line(24, 10, 50, 80), line(50, 80, 76, 10)) }],
-    W: [{ p: cat(line(16, 10, 32, 80), line(32, 80, 50, 32), line(50, 32, 68, 80), line(68, 80, 84, 10)) }],
-    X: [{ p: line(26, 10, 74, 80) }, { p: line(74, 10, 26, 80) }],
-    Y: [{ p: line(26, 10, 50, 45) }, { p: line(74, 10, 50, 45) }, { p: line(50, 45, 50, 80) }],
-    Z: [{ p: cat(line(26, 10, 74, 10), line(74, 10, 26, 80), line(26, 80, 74, 80)) }],
-    // numbers (same box)
+    A: [{ p: line(50, 10, 24, 80), say: 'Big line' }, { p: line(50, 10, 76, 80), say: 'Big line' }, { p: line(34, 54, 66, 54), say: 'Little line' }],
+    B: [{ p: line(30, 10, 30, 80), say: 'Big line' }, { p: cat(line(30, 10, 52, 10), arc(52, 27.5, 17.5, -90, 90), line(52, 45, 30, 45)), say: 'Little curve' }, { p: cat(line(30, 45, 55, 45), arc(55, 62.5, 17.5, -90, 90), line(55, 80, 30, 80)), say: 'Little curve' }],
+    C: [{ p: arc(52, 45, 32, -40, -320), say: 'Big curve' }],
+    D: [{ p: line(30, 10, 30, 80), say: 'Big line' }, { p: cat(line(30, 10, 42, 10), arc(42, 45, 35, -90, 90), line(42, 80, 30, 80)), say: 'Big curve' }],
+    E: [{ p: line(32, 10, 32, 80), say: 'Big line' }, { p: line(32, 10, 72, 10), say: 'Little line' }, { p: line(32, 45, 64, 45), say: 'Little line' }, { p: line(32, 80, 72, 80), say: 'Little line' }],
+    F: [{ p: line(32, 10, 32, 80), say: 'Big line' }, { p: line(32, 10, 72, 10), say: 'Little line' }, { p: line(32, 45, 64, 45), say: 'Little line' }],
+    G: [{ p: arc(52, 45, 32, -40, -330), say: 'Big curve' }, { p: line(58, 45, 80, 45), say: 'Little line' }, { p: line(80, 45, 80, 61), say: 'Little line' }],
+    H: [{ p: line(28, 10, 28, 80), say: 'Big line' }, { p: line(72, 10, 72, 80), say: 'Big line' }, { p: line(28, 45, 72, 45), say: 'Little line' }],
+    I: [{ p: line(50, 10, 50, 80), say: 'Big line' }, { p: line(34, 10, 66, 10), say: 'Little line' }, { p: line(34, 80, 66, 80), say: 'Little line' }],
+    J: [{ p: cat(line(62, 10, 62, 64), arc(44, 64, 18, 0, 160)), say: 'Big line, turn' }, { p: line(38, 10, 86, 10), say: 'Little line' }],
+    K: [{ p: line(30, 10, 30, 80), say: 'Big line' }, { p: line(72, 10, 30, 52), say: 'Little line' }, { p: line(41, 41, 72, 80), say: 'Little line' }],
+    L: [{ p: cat(line(34, 10, 34, 80), line(34, 80, 74, 80)), say: 'Big line, little line' }],
+    M: [{ p: line(22, 10, 22, 80), say: 'Big line' }, { p: cat(line(22, 10, 50, 60), line(50, 60, 78, 10), line(78, 10, 78, 80)), say: 'Big line, big line, big line' }],
+    N: [{ p: line(28, 10, 28, 80), say: 'Big line' }, { p: cat(line(28, 10, 72, 80), line(72, 80, 72, 10)), say: 'Big line, big line' }],
+    O: [{ p: arc(50, 45, 32, -90, -450), say: 'Big curve, go around' }],
+    P: [{ p: line(30, 10, 30, 80), say: 'Big line' }, { p: cat(line(30, 10, 52, 10), arc(52, 27.5, 17.5, -90, 90), line(52, 45, 30, 45)), say: 'Little curve' }],
+    Q: [{ p: arc(50, 45, 32, -90, -450), say: 'Big curve, go around' }, { p: line(58, 58, 80, 82), say: 'Little line' }],
+    R: [{ p: line(30, 10, 30, 80), say: 'Big line' }, { p: cat(line(30, 10, 52, 10), arc(52, 27.5, 17.5, -90, 90), line(52, 45, 30, 45)), say: 'Little curve' }, { p: line(46, 45, 72, 80), say: 'Little line' }],
+    S: [{ p: cat(arc(50, 27.5, 17.5, -20, -270), arc(50, 62.5, 17.5, -90, 160)), say: 'Little curve, turn, little curve' }],
+    T: [{ p: line(50, 10, 50, 80), say: 'Big line' }, { p: line(24, 10, 76, 10), say: 'Little line' }],
+    U: [{ p: cat(line(30, 10, 30, 58), arc(50, 58, 20, 180, 0), line(70, 58, 70, 10)), say: 'Big line, turn, big line' }],
+    V: [{ p: cat(line(24, 10, 50, 80), line(50, 80, 76, 10)), say: 'Big line, big line' }],
+    W: [{ p: cat(line(16, 10, 32, 80), line(32, 80, 50, 32), line(50, 32, 68, 80), line(68, 80, 84, 10)), say: 'Big line, big line, big line, big line' }],
+    X: [{ p: line(26, 10, 74, 80), say: 'Big line' }, { p: line(74, 10, 26, 80), say: 'Big line' }],
+    Y: [{ p: line(28, 10, 56, 45), say: 'Little line' }, { p: line(74, 10, 38, 80), say: 'Big line' }],
+    Z: [{ p: cat(line(26, 10, 74, 10), line(74, 10, 26, 80), line(26, 80, 74, 80)), say: 'Little line, big line, little line' }],
     8: [{ p: cat(arc(50, 27, 17, -20, -270), arc(50, 62, 18, -90, 270), arc(50, 27, 17, 90, -20)) }],
     9: [{ p: cat(arc(50, 30, 18, 0, -360), line(68, 30, 66, 80)) }],
     1: [{ p: cat(line(38, 22, 52, 10), line(52, 10, 52, 80)) }],
@@ -89,11 +80,69 @@
     const k = (ctx.prog[key] || 0) % list.length, L = list[k];
     return { list, k, L, caption: 'The number ' + L, done: () => { ctx.prog[key] = k + 1; ctx.prog.n = n + 1; } };
   }
+  // Tracing engine. glyphs: [{ ch, dx }] laid out left to right in one picture. Strokes are traced in order, in the
+  // direction the class sheet shows; the voice says the sheet's word for each stroke as it starts.
+  const GLYPH_W = 72;
+  function traceEngine(ctx, svg, glyphs, hooks) {
+    const strokes = [];
+    glyphs.forEach((gl, gi) => (LETTERS[gl.ch] || []).forEach((s, k) => strokes.push({ p: s.p.map(([x, y]) => [x + gl.dx, y]), say: s.say || '', g: gi, k })));
+    let si = 0, idx = 0, cur = null, down = false, ink = [], misses = 0, pid = null;
+    const D = (pts) => pathD(pts);
+    function draw() {
+      const curG = si < strokes.length ? strokes[si].g : -1;
+      let h = '';
+      strokes.forEach((s) => { h += '<path d="' + D(s.p) + '" fill="none" stroke="' + (s.g === curG || glyphs.length === 1 ? '#E3EAE6' : '#EEF2F0') + '" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>'; });
+      strokes.forEach((s) => { h += '<path d="' + D(s.p) + '" fill="none" stroke="' + (s.g === curG || glyphs.length === 1 ? '#9FB1AC' : '#C9D5D1') + '" stroke-width="1.4" stroke-dasharray="1 4" stroke-linecap="round"/>'; });
+      for (let i = 0; i < si; i++) h += '<path d="' + D(strokes[i].p) + '" fill="none" stroke="#2F6F6A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>';
+      if (si < strokes.length) {
+        const pts = cur || strokes[si].p;
+        if (idx > 0) h += '<path d="' + D(pts.slice(0, idx + 1)) + '" fill="none" stroke="#2F6F6A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>';
+        if (ink.length > 1) h += '<path d="' + D(ink) + '" fill="none" stroke="#2F6F6A" stroke-opacity="0.25" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+        const st = idx > 0 ? pts[idx] : strokes[si].p[0];
+        h += '<circle cx="' + st[0] + '" cy="' + st[1] + '" r="6.5" fill="#F2C46B"/>';
+        if (idx === 0) h += '<text x="' + st[0] + '" y="' + (st[1] + 2.6) + '" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1F3B39" font-family="Andika, sans-serif">' + (strokes[si].k + 1) + '</text>';
+      }
+      svg.innerHTML = h;
+    }
+    const unit = () => { const m = svg.getScreenCTM(); return m ? 1 / Math.abs(m.a) : 0.3; }; // drawing units per screen pixel
+    function pt(e) { const m = svg.getScreenCTM(); const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; const r = q.matrixTransform(m.inverse()); return [r.x, r.y]; }
+    const near = (a, b, d) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d;
+    const palm = (e) => window.isPalm && window.isPalm(e);
+    const strokeSay = (i) => strokes[i] && strokes[i].say ? strokes[i].say + '.' : '';
+    svg.addEventListener('pointerdown', (e) => {
+      if (si >= strokes.length || palm(e)) return;
+      if (down && pid !== null && e.pointerId !== pid) return; // a second touch (resting hand) while tracing: ignore it quietly
+      const p = pt(e), s = strokes[si], u = unit();
+      if (idx === 0) {
+        if (near(p, s.p[0], Math.max(13, 46 * u))) cur = s.p;
+        else { misses++; ctx.msg('Start on the yellow dot.'); return; }
+      } else if (!near(p, cur[idx], Math.max(15, 52 * u))) { ctx.msg('Keep going from the yellow dot.'); return; }
+      down = true; pid = e.pointerId; ink = [p]; try { svg.setPointerCapture(e.pointerId); } catch (err) {} draw();
+    });
+    svg.addEventListener('pointermove', (e) => {
+      if (!down || e.pointerId !== pid) return;
+      const p = pt(e); ink.push(p);
+      let best = -1, bd = Math.max(12, 42 * unit());
+      for (let j = idx + 1; j <= Math.min(idx + 9, cur.length - 1); j++) { const d = Math.hypot(p[0] - cur[j][0], p[1] - cur[j][1]); if (d < bd) { bd = d; best = j; } }
+      if (best > idx) idx = best;
+      if (idx >= cur.length - 2) {
+        const was = strokes[si]; si++; idx = 0; cur = null; down = false; ink = [];
+        if (si >= strokes.length) { draw(); hooks.done(misses); return; }
+        if (strokes[si].g !== was.g) { if (hooks.letterDone) hooks.letterDone(was.g); ctx.msg(hooks.nextLetterSay(strokes[si].g) + ' ' + strokeSay(si)); }
+        else ctx.msg(strokeSay(si) || 'Good! Now line ' + (strokes[si].k + 1) + '.');
+      }
+      draw();
+    });
+    const up = (e) => { if (pid !== null && e.pointerId !== pid) return; down = false; pid = null; ink = []; draw(); };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+    draw();
+    return { restart() { si = 0; idx = 0; cur = null; ink = []; draw(); }, firstSay: () => strokeSay(0) };
+  }
+
   const makeTrace = (id, area, title, choose) => ({
     id, area, title,
     render(ctx) {
       const c = choose(ctx), name = c.list, k = c.k, L = c.L;
-      const def = LETTERS[L] || LETTERS.o;
       ctx.root.innerHTML = '';
       const wrap = $('<div class="play"><div class="main card trace-area"></div><div class="side"></div></div>');
       ctx.root.appendChild(wrap);
@@ -105,63 +154,48 @@
       side.appendChild($('<div class="card big-letter"><div class="glyph">' + L + '</div><div>' + c.caption + '</div></div>'));
       const again = $('<button class="kid-btn plain wide" aria-label="Start over">' + ART.icon.restart + '</button>');
       side.appendChild(again);
-      const svgNS = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(svgNS, 'svg');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 100 115'); svg.setAttribute('class', 'trace-svg');
       main.appendChild(svg);
-      let si = 0, idx = 0, cur = null, down = false, ink = [], misses = 0;
-      const strokes = def.map((s) => ({ p: s.p, rev: !!s.rev }));
-      function draw() {
-        let h = '';
-        strokes.forEach((s) => { h += '<path d="' + pathD(s.p) + '" fill="none" stroke="#E3EAE6" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>'; });
-        strokes.forEach((s) => { h += '<path d="' + pathD(s.p) + '" fill="none" stroke="#B9C7C3" stroke-width="1.2" stroke-dasharray="1 4" stroke-linecap="round"/>'; });
-        for (let i = 0; i < si; i++) h += '<path d="' + pathD(strokes[i].p) + '" fill="none" stroke="#2F6F6A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>';
-        if (si < strokes.length) {
-          const pts = cur || strokes[si].p;
-          if (idx > 0) h += '<path d="' + pathD(pts.slice(0, idx + 1)) + '" fill="none" stroke="#2F6F6A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>';
-          if (ink.length > 1) h += '<path d="' + pathD(ink) + '" fill="none" stroke="#2F6F6A" stroke-opacity="0.25" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
-          const st = idx > 0 ? pts[idx] : strokes[si].p[0];
-          h += '<circle cx="' + st[0] + '" cy="' + st[1] + '" r="6.5" fill="#F2C46B"/>';
-          if (idx === 0) h += '<text x="' + st[0] + '" y="' + (st[1] + 2.6) + '" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1F3B39" font-family="Andika, sans-serif">' + (si + 1) + '</text>';
-        }
-        svg.innerHTML = h;
-      }
-      function pt(e) { const m = svg.getScreenCTM(); const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; const r = q.matrixTransform(m.inverse()); return [r.x, r.y]; }
-      const near = (a, b, d) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d;
-      let pid = null;
-      const palm = (e) => window.isPalm && window.isPalm(e);
-      svg.addEventListener('pointerdown', (e) => {
-        if (si >= strokes.length || palm(e)) return;
-        if (down && pid !== null && e.pointerId !== pid) return; // a second touch (resting hand) while tracing: ignore it quietly
-        const p = pt(e), s = strokes[si];
-        if (idx === 0) {
-          if (near(p, s.p[0], 13)) cur = s.p;
-          else if (s.rev && near(p, s.p[s.p.length - 1], 13)) cur = s.p.slice().reverse();
-          else { misses++; ctx.msg('Start on the yellow dot.'); return; }
-        } else if (!near(p, cur[idx], 15)) { ctx.msg('Keep going from the yellow dot.'); return; }
-        down = true; pid = e.pointerId; ink = [p]; try { svg.setPointerCapture(e.pointerId); } catch (err) {} draw();
-      });
-      svg.addEventListener('pointermove', (e) => {
-        if (!down || e.pointerId !== pid) return;
-        const p = pt(e); ink.push(p);
-        let best = -1, bd = 12;
-        for (let j = idx + 1; j <= Math.min(idx + 9, cur.length - 1); j++) { const d = Math.hypot(p[0] - cur[j][0], p[1] - cur[j][1]); if (d < bd) { bd = d; best = j; } }
-        if (best > idx) idx = best;
-        if (idx >= cur.length - 2) {
-          si++; idx = 0; cur = null; down = false; ink = [];
-          if (si >= strokes.length) { draw(); c.done(); ctx.saveProg(); ctx.win({ letter: L, misses }); return; }
-          ctx.msg('Good! Now line ' + (si + 1) + '.');
-        }
-        draw();
-      });
-      const up = (e) => { if (pid !== null && e.pointerId !== pid) return; down = false; pid = null; ink = []; draw(); };
-      svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
-      again.addEventListener('click', () => { si = 0; idx = 0; cur = null; ink = []; draw(); ctx.say('Trace ' + wordFor(L) + '. Start on the yellow dot.'); });
-      draw();
-      ctx.say('Trace ' + wordFor(L) + '. Start on the yellow dot.');
+      const eng = traceEngine(ctx, svg, [{ ch: L, dx: 0 }], { done: (misses) => { c.done(); ctx.saveProg(); ctx.win({ letter: L, misses }); }, nextLetterSay: () => '' });
+      const intro = () => 'Trace ' + wordFor(L) + '. Start on the yellow dot. ' + eng.firstSay();
+      again.addEventListener('click', () => { eng.restart(); ctx.say(intro()); });
+      ctx.say(intro());
       ctx.winText = 'You traced ' + (isDigit(L) ? 'the number ' : '') + L + '!';
     }
   });
+
+  // "I can write my name": the whole name in capitals, traced letter by letter, left to right (like the class name sheet).
+  const myName = {
+    id: 'myname', area: 'letters', title: 'My name',
+    render(ctx) {
+      const nm = String(ctx.lessons.name || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 10);
+      ctx.root.innerHTML = '';
+      if (!nm) {
+        ctx.root.appendChild($('<div class="play"><div class="main card" style="display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center"><div style="font-size:120px;line-height:1">?</div><div style="font-size:26px">Ask a grown-up to type your name.</div></div></div>'));
+        ctx.say('Ask a grown-up to type your name.'); ctx.winText = ''; return;
+      }
+      const letters = nm.split('');
+      const wrap = $('<div class="play name-play"><div class="main card trace-area"></div><div class="side side-thin"></div></div>');
+      ctx.root.appendChild(wrap);
+      const main = wrap.querySelector('.main'), side = wrap.querySelector('.side');
+      const again = $('<button class="kid-btn plain wide" aria-label="Start over">' + ART.icon.restart + '</button>');
+      side.appendChild(again);
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const W = GLYPH_W * letters.length + 28;
+      svg.setAttribute('viewBox', '0 2 ' + W + ' 88'); svg.setAttribute('class', 'trace-svg name-svg');
+      main.appendChild(svg);
+      const eng = traceEngine(ctx, svg, letters.map((ch, i) => ({ ch, dx: i * GLYPH_W })), {
+        done: (misses) => { ctx.prog.n = (ctx.prog.n || 0) + 1; ctx.saveProg(); ctx.win({ letter: nm, misses }); },
+        nextLetterSay: (gi) => 'Now ' + letters[gi] + '.'
+      });
+      const intro = () => 'I can write my name! ' + letters.join(', ') + '. Start with ' + letters[0] + '. ' + eng.firstSay();
+      again.addEventListener('click', () => { eng.restart(); ctx.say(intro()); });
+      ctx.say(intro());
+      ctx.winText = 'You wrote your name!';
+    }
+  };
+
   const trace = makeTrace('trace', 'letters', 'Trace a letter', chooseLetter);
   const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), NUMS = '0123456789'.split('');
   const inOrder = (list, label) => (ctx) => { const k = (ctx.prog.i || 0) % list.length, L = list[k]; return { list, k, L, caption: label(L), done: () => { ctx.prog.i = k + 1; } }; };
@@ -718,9 +752,9 @@
   };
 
   window.TRACE_SHAPES = LETTERS; // used by tests
-  window.GAMES = { trace, abc, spy, traceNum, nums, count, basket, spyNum, color: colorPic, hidden, diff, maze, rhyme, feelings };
+  window.GAMES = { trace, myname: myName, abc, spy, traceNum, nums, count, basket, spyNum, color: colorPic, hidden, diff, maze, rhyme, feelings };
   window.AREAS = [
-    { id: 'letters', name: 'Letters', games: ['trace', 'spy'], tint: '#DCEBE8' },
+    { id: 'letters', name: 'Letters', games: ['trace', 'myname', 'spy'], tint: '#DCEBE8' },
     { id: 'numbers', name: 'Numbers', games: ['count', 'traceNum', 'spyNum'], tint: '#FBEBD0' },
     { id: 'make', name: 'Art', games: ['color'], tint: '#E6E3F0' },
     { id: 'puzzles', name: 'Puzzles', games: ['hidden', 'diff'], tint: '#E1ECEA' }

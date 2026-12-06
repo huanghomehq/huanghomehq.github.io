@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.19.1';
+  const APP_VERSION = '1.20.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -245,6 +245,10 @@
     const traceIcon = (d, x, y) => '<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#C9D5D1" stroke-width="16">' + d + '</g><g stroke="#2F6F6A" stroke-width="3.5" stroke-dasharray="5 6">' + d + '</g></g><circle cx="' + x + '" cy="' + y + '" r="8" fill="#F2C46B" stroke="#fff" stroke-width="2"/>';
     const s = (body) => '<svg viewBox="0 0 100 100" aria-hidden="true">' + body + '</svg>';
     return {
+      // My name: a child's face over a dotted writing line ("this is me, writing my name").
+      myname: s('<circle cx="50" cy="30" r="17" fill="#E9BE96" stroke="#2B3B39" stroke-width="3"/><path d="M33 27 C34 10 66 10 67 27 C60 20 42 20 33 27 Z" fill="#5B4636" stroke="#2B3B39" stroke-width="3" stroke-linejoin="round"/><circle cx="44" cy="31" r="2.4" fill="#2B3B39"/><circle cx="56" cy="31" r="2.4" fill="#2B3B39"/><path d="M44 38 Q50 43 56 38" fill="none" stroke="#2B3B39" stroke-width="2.5" stroke-linecap="round"/>' +
+        '<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#C9D5D1" stroke-width="7"><path d="M14 60 H28 M21 60 V80 M38 80 L45 60 L52 80 M41 72 H49 M62 60 L69 70 L76 60 M69 70 V80"/></g><g stroke="#2F6F6A" stroke-width="2.2" stroke-dasharray="2.5 3.5"><path d="M14 60 H28 M21 60 V80 M38 80 L45 60 L52 80 M41 72 H49 M62 60 L69 70 L76 60 M69 70 V80"/></g></g>' +
+        '<path d="M10 88 H90" stroke="#2B3B39" stroke-width="3" stroke-linecap="round"/><circle cx="21" cy="60" r="4.5" fill="#F2C46B"/>'),
       trace: s(traceIcon('<path d="M28 84 L50 16 L72 84 M36 60 H64"/>', 28, 84)),
       traceNum: s(traceIcon('<circle cx="50" cy="32" r="16"/><circle cx="50" cy="66" r="19"/>', 50, 16)),
       spy: s(glass('<text x="44" y="57" text-anchor="middle" font-family="Andika, sans-serif" font-weight="700" font-size="36" fill="#2F6F6A">A</text>')),
@@ -286,7 +290,7 @@
     let lastSay = '', won = false, tries = 0, detail = null; const t0 = Date.now();
     const myProg = prog[id] || (prog[id] = {});
     const ctx = {
-      root, lessons: Object.assign({}, lessons, { name: kidName(), nameLetters: kidName().split('').filter((c) => /[A-Za-z]/.test(c)) }), settings, prog: myProg,
+      root, lessons: Object.assign({}, lessons, { name: kidName(), nameLetters: kidName().toUpperCase().split('').filter((c) => /[A-Z]/.test(c)) }), settings, prog: myProg,
       saveProg: () => save('prog', prog),
       saveArt: (svgEl) => saveSvgToGallery(svgEl),
       speak,
