@@ -1,0 +1,72 @@
+# Builds the Kiwi Play Android app (kiwi-play-android/) and publishes it as a download:
+#   https://github.com/huanghomehq/huanghomehq.github.io/releases/download/kiwi-play-apk/kiwi-play.apk
+# Runs only when the Android wrapper changes (or by hand). Kiwi Play's games themselves update from
+# the website, so they don't need a new APK.
+name: Kiwi Play APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kiwi-play-android/**'
+      - '.github/workflows/kiwi-play-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kiwi-play-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Unpack the private signing key
+        env:
+          KIWI_KEYSTORE: ${{ secrets.KIWI_KEYSTORE }}
+        run: |
+          if [ -z "$KIWI_KEYSTORE" ]; then
+            echo "::error::Add the KIWI_KEYSTORE and KIWI_KEYSTORE_PASSWORD repository secrets (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          echo "$KIWI_KEYSTORE" | base64 -d > "$RUNNER_TEMP/kiwi-play.keystore"
+
+      - name: Build signed APK
+        working-directory: kiwi-play-android
+        env:
+          KIWI_VERSION_CODE: ${{ github.run_number }}
+          KIWI_KEYSTORE_FILE: ${{ runner.temp }}/kiwi-play.keystore
+          KIWI_KEYSTORE_PASSWORD: ${{ secrets.KIWI_KEYSTORE_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Rename
+        run: cp kiwi-play-android/app/build/outputs/apk/release/app-release.apk kiwi-play.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiwi-play-apk
+          path: kiwi-play.apk
+
+      - name: Publish download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view kiwi-play-apk >/dev/null 2>&1; then
+            gh release create kiwi-play-apk --title "Kiwi Play app (Android)" \
+              --notes "Kiwi Play for the Fire tablet. Download kiwi-play.apk on the tablet and open it to install or update." --latest=false
+          fi
+          gh release upload kiwi-play-apk kiwi-play.apk --clobber
+          gh release edit kiwi-play-apk --notes "Kiwi Play for the Fire tablet. Build ${{ github.run_number }} ($(date -u +%Y-%m-%d)). Download kiwi-play.apk on the tablet and open it to install or update."

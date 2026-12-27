@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.22.0';
+  const APP_VERSION = '1.23.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -77,7 +77,7 @@
   function goFull() {
     try {
       const d = document.documentElement;
-      if (document.fullscreenElement || !d.requestFullscreen || window.matchMedia('(display-mode: fullscreen)').matches || fullTries >= 2) { document.removeEventListener('pointerup', goFull); return; }
+      if (window.KiwiApp || document.fullscreenElement || !d.requestFullscreen || window.matchMedia('(display-mode: fullscreen)').matches || fullTries >= 2) { document.removeEventListener('pointerup', goFull); return; }
       fullTries++;
       d.requestFullscreen({ navigationUI: 'hide' }).then(() => document.removeEventListener('pointerup', goFull)).catch(() => {});
     } catch (e) { document.removeEventListener('pointerup', goFull); }
@@ -746,7 +746,7 @@
     const usedMin = Math.floor(usage.secs / 60), limMin = Math.round(limitSecs() / 60);
     const stepper = (key, label, min, max, step, unit) => '<div class="set-row"><span>' + label + '</span><div class="stepper" data-k="' + key + '" data-min="' + min + '" data-max="' + max + '" data-step="' + step + '"><button aria-label="Less">−</button><b>' + settings[key] + (unit || '') + '</b><button aria-label="More">+</button></div></div>';
     const el = $('<div class="screen grown">' +
-      '<div class="g-top"><div><h1>Grown-ups</h1><div class="sub">Lesson pack: ' + esc(lessons.version) + ' · app ' + APP_VERSION + ' · ' + (navigator.onLine ? 'online' : 'offline') + ' · <span id="offl">checking offline copy…</span><br><span id="savechk">checking saving…</span>' + crashLine() + '</div></div><div class="g-btns" style="margin:0"><button class="g-btn" id="hardref">Load newest version</button><button class="g-btn primary" id="back">Back to the kid screen</button></div></div>' +
+      '<div class="g-top"><div><h1>Grown-ups</h1><div class="sub">Lesson pack: ' + esc(lessons.version) + ' · app ' + APP_VERSION + (window.KiwiApp ? ' (Android app)' : '') + ' · ' + (navigator.onLine ? 'online' : 'offline') + ' · <span id="offl">checking offline copy…</span><br><span id="savechk">checking saving…</span>' + crashLine() + '</div></div><div class="g-btns" style="margin:0"><button class="g-btn" id="hardref">Load newest version</button><button class="g-btn primary" id="back">Back to the kid screen</button></div></div>' +
       (note ? '<div class="g-note">' + esc(note) + '</div>' : '') +
       '<div class="g-grid">' +
       '<section class="g-card"><h2>Today</h2><div class="big-stat">' + usedMin + ' <small>of ' + limMin + ' min</small></div><div class="g-btns"><button class="g-btn" id="plus">+15 min today</button><button class="g-btn" id="resetday">Reset today’s time</button></div>' +
