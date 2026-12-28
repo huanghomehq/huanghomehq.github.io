@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.24.0';
+  const APP_VERSION = '1.25.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -756,6 +756,8 @@
       '<div class="g-grid">' +
       '<section class="g-card"><h2>Today</h2><div class="big-stat">' + usedMin + ' <small>of ' + limMin + ' min</small></div><div class="g-btns"><button class="g-btn" id="plus">+15 min today</button><button class="g-btn" id="resetday">Reset today’s time</button></div>' +
       '<h2>This week</h2><ul class="focus">' + (lessons.focus || []).map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></section>' +
+      '<section class="g-card"><h2>Gemini Live (for grown-ups)</h2><div class="muted" style="font-size:15px;line-height:1.45">Opens Google’s own Gemini, signed in to <b>your</b> Google account. Tap the Live button there to talk. Needs Wi-Fi. When you’re done, come back to Kiwi Play.</div>' +
+      '<div class="g-btns"><button class="g-btn primary" id="gemini">' + (navigator.onLine ? 'Open Gemini' : 'Needs Wi-Fi') + '</button></div></section>' +
       '<section class="g-card"><h2>Play one game</h2><div class="g-games">' + Object.keys(GAMES).filter((k) => AREAS.some((a) => a.games.indexOf(k) >= 0)).map((k) => '<button class="g-btn" data-g="' + k + '">' + esc(GAMES[k].title) + '</button>').join('') + '</div>' +
       '<h2>Settings</h2>' + stepper('dailyMin', 'Daily limit', 5, 60, 5, ' min') + stepper('countMax', 'Count up to', 3, 20, 1) +
       '<div class="set-row"><span>Child’s name (stays on this tablet)</span><input id="kidname" class="g-input" type="text" maxlength="20" value="' + esc(kidName()) + '" placeholder="Name"></div>' +
@@ -791,6 +793,16 @@
       Promise.all([fetchLessons(true), fetchStories(true).catch(() => false)]).then(([a, b]) => grownups(a || b ? 'New lessons or stories loaded.' : 'Already up to date.')).catch(() => grownups('Couldn’t reach the lessons. Try again on Wi-Fi.'));
     });
     el.querySelector('#hardref').addEventListener('click', (e) => hardRefresh(e.target));
+    // Grown-ups only (this screen sits behind the 3-second lock). Kiwi Play itself never talks to Gemini:
+    // this just opens Google's Gemini site, where the grown-up uses their own account.
+    const gem = el.querySelector('#gemini');
+    if (!navigator.onLine) gem.disabled = true;
+    gem.addEventListener('click', () => {
+      if (!navigator.onLine) { gem.textContent = 'Needs Wi-Fi'; return; }
+      const url = 'https://gemini.google.com/app';
+      if (window.KiwiApp) location.href = url;          // the Android app hands this to the tablet's browser
+      else window.open(url, '_blank', 'noopener');      // in Silk: a new tab, Kiwi Play stays in its own tab
+    });
     const clr = el.querySelector('#clear');
     clr.addEventListener('click', () => { if (clr.dataset.sure) { logCache = []; save('log', []); grownups('Log cleared.'); } else { clr.dataset.sure = '1'; clr.textContent = 'Tap again to clear'; clr.classList.add('warn'); } });
   }

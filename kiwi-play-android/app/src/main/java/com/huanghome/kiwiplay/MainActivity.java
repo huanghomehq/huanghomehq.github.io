@@ -95,6 +95,11 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
+                // The grown-ups' Gemini button: open Google's Gemini in the tablet's browser.
+                if ("gemini.google.com".equals(u.getHost())) {
+                    try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
+                    return true;
+                }
                 // Stay inside Kiwi Play: anything else is simply ignored (no browser, no app store).
                 return !(ORIGIN.equals(u.getScheme() + "://" + u.getHost()) && u.getPath() != null && u.getPath().startsWith("/kiwi-play"));
             }
