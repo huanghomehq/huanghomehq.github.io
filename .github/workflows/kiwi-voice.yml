@@ -1,0 +1,38 @@
+# Kiwi Play voice: makes audio with Google Cloud Text-to-Speech (secret GOOGLE_TTS_KEY) and saves it
+# into the site. Runs when the voice scripts change, or by hand.
+name: Kiwi Play voice
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kiwi-play-tools/voice/**'
+      - '.github/workflows/kiwi-voice.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kiwi-voice
+  cancel-in-progress: false
+
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the voice audition
+        env:
+          GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
+        run: python3 kiwi-play-tools/voice/audition.py
+
+      - name: Save the audio to the site
+        run: |
+          git config user.name "kiwi-play-bot"
+          git config user.email "kiwi-play-bot@users.noreply.github.com"
+          git add kiwi-play/voice-audition
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -m "Kiwi Play voice audition (generated)"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin main && break; sleep 5; done
