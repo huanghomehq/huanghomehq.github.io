@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.23.0';
+  const APP_VERSION = '1.24.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -618,8 +618,9 @@
     const el = $('<div class="screen dr">' +
       '<div class="dr-paperbox"><div class="dr-paper"><canvas width="' + DW + '" height="' + DH + '"></canvas>' + (cur.template ? tplSvg(cur.template) : '') + '</div></div>' +
       '<div class="dr-tools"><div class="dr-row dr-nav"><button class="round-btn" id="home" aria-label="Back">' + ART.icon.home + '</button><button class="round-btn" id="gal" aria-label="My pictures">' + DI.gallery + '</button></div>' +
-      '<div class="dr-colors"></div><div class="dr-sizes"></div>' +
-      '<div class="dr-row"><button class="kid-btn plain" id="eraser" aria-label="Eraser">' + DI.eraser + '</button><button class="kid-btn plain" id="undo" aria-label="Undo">' + DI.undo + '</button><button class="kid-btn go" id="new" aria-label="New page">' + DI.plus + '</button></div></div></div>');
+      '<div class="dr-colors"></div>' +
+      '<div class="dr-row"><div class="dr-sizes"></div><button class="kid-btn go" id="new" aria-label="New page">' + DI.plus + '</button></div>' +
+      '<div class="dr-row"><button class="kid-btn plain" id="eraser" aria-label="Eraser">' + DI.eraser + '</button><button class="kid-btn plain" id="undo" aria-label="Undo">' + DI.undo + '</button></div></div></div>');
     show('draw', el);
     const cv = el.querySelector('canvas'), cx = cv.getContext('2d');
     let base = null; const strokes = []; let live = null, dirty = false, saveT = null;
@@ -662,9 +663,13 @@
       });
     }
     const colorsEl = el.querySelector('.dr-colors'), sizesEl = el.querySelector('.dr-sizes'), er = el.querySelector('#eraser');
-    const refresh = () => { colorsEl.querySelectorAll('.dr-color').forEach((b) => b.classList.toggle('on', !dErase && b.dataset.c === dColor)); sizesEl.querySelectorAll('.dr-size').forEach((b) => b.classList.toggle('on', +b.dataset.s === dSize)); er.classList.toggle('on', dErase); };
+    const refresh = () => { colorsEl.querySelectorAll('.dr-color').forEach((b) => b.classList.toggle('on', !dErase && b.dataset.c === dColor));  er.classList.toggle('on', dErase); };
     DCOLORS.forEach((c) => { const b = $('<button class="dr-color" aria-label="Color" data-c="' + c + '" style="background:' + c + '"></button>'); b.addEventListener('click', () => { dColor = c; dErase = false; refresh(); }); colorsEl.appendChild(b); });
-    DSIZES.forEach((s) => { const b = $('<button class="dr-size" aria-label="Brush size" data-s="' + s + '"><i style="width:' + (s * 0.55 + 6) + 'px;height:' + (s * 0.55 + 6) + 'px"></i></button>'); b.addEventListener('click', () => { dSize = s; refresh(); }); sizesEl.appendChild(b); });
+    // One brush button: each tap steps small → medium → big, and the dot shows the size (saves room for the paper).
+    const sizeBtn = $('<button class="dr-size on" aria-label="Brush size"><i></i></button>');
+    const showSize = () => { const d = dSize * 0.55 + 6; sizeBtn.dataset.s = dSize; sizeBtn.querySelector('i').style.cssText = 'width:' + d + 'px;height:' + d + 'px'; };
+    sizeBtn.addEventListener('click', () => { dSize = DSIZES[(DSIZES.indexOf(dSize) + 1) % DSIZES.length]; showSize(); refresh(); });
+    showSize(); sizesEl.appendChild(sizeBtn);
     er.addEventListener('click', () => { dErase = !dErase; refresh(); });
     el.querySelector('#undo').addEventListener('click', () => { if (strokes.length) { strokes.pop(); redraw(); dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 800); } });
     const leave = (next) => () => { clearTimeout(saveT); document.onvisibilitychange = null; saveNow().then(() => { log({ t: Date.now(), g: 'draw', title: cur.png || strokes.length ? 'Drawing' : 'Drawing (empty)', r: 'done', tries: 0, secs: 0, d: '' }); next(); }); };

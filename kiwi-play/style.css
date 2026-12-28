@@ -404,3 +404,15 @@ h1 { margin: 0; font-size: 48px; font-weight: 700; }
 /* v1.22: boxes beside tracing jump to that letter */
 .name-row .tile.jump { font: inherit; font-weight: 700; cursor: pointer; border: none; }
 .name-row .tile.jump:active { transform: scale(0.94); }
+
+/* v1.24: slim tool column so the drawing paper is as big as possible (paper grew about 28%) */
+.screen.dr { gap: 18px; padding: 16px 18px; }
+.dr-tools { width: 172px; gap: 10px; }
+.dr-nav .round-btn { height: 78px; }
+.dr-colors { grid-template-columns: repeat(2, 1fr); gap: 10px 12px; justify-items: center; }
+.dr-color { width: 74px; height: 74px; border-radius: 50%; border-width: 5px; }
+.dr-tools .dr-row { gap: 12px; }
+.dr-sizes { flex: 1; display: flex; }
+.dr-size { flex: 1; height: 78px; border-radius: 24px; }
+.dr-size.on { outline: none; }
+.dr-tools .dr-row .kid-btn { height: 78px; border-radius: 24px; }
