@@ -416,3 +416,11 @@ h1 { margin: 0; font-size: 48px; font-weight: 700; }
 .dr-size { flex: 1; height: 78px; border-radius: 24px; }
 .dr-size.on { outline: none; }
 .dr-tools .dr-row .kid-btn { height: 78px; border-radius: 24px; }
+
+/* v1.25.3: Grown-ups is taller than the screen now: let it scroll with a finger (name, voice and settings were cut off) */
+.screen.grown { overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.screen.grown > * { flex-shrink: 0; }
+/* cards size to their content and the page scrolls, instead of squeezing everything into one screen */
+.screen.grown .g-grid { flex: none; grid-template-rows: none; grid-auto-rows: auto; align-items: start; }
+.screen.grown .g-card { min-height: auto; }
+.screen.grown .g-card.wide .log { max-height: 360px; }
