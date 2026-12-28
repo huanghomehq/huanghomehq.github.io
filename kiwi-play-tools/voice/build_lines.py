@@ -98,6 +98,19 @@ for m in re.finditer(r"\n    (\w+): \{ name: '([^']+)',(.*?)keys: \[(\[.*?\])\]"
     for lab, cname in keys:
         say("%s is %s" % (lab, cname) if letters else cname)
     win("Your %s is done! It's in your pictures." % name)
+# picture maker (cbn.js): every picture name it can make, every crayon, and letter + crayon pairs
+cbn = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "kiwi-play", "cbn.js")).read()
+cnames = re.findall(r"'?([a-z][a-z ]*?)'?: '#[0-9A-F]{6}'", cbn[cbn.index("const C = {"):cbn.index("};", cbn.index("const C = {"))])
+pnames = sorted(set(re.findall(r"name: '([^']+)'", cbn)))
+assert len(cnames) == 11 and len(pnames) >= 20, (cnames, pnames)
+for name in pnames:
+    for kind in ("letter.", "number."):
+        say("Color the %s. Pick a crayon, then find its %s" % (name, kind))
+    win("Your %s is done! It's in your pictures." % name)
+for c in cnames:
+    say(c)
+    for L in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        say("%s is %s" % (L, c))
 say("Hmm, look at the letter again.")
 say("Hmm, look at the number again.")
 

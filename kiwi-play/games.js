@@ -339,8 +339,17 @@
     id: 'color', area: 'make', title: 'Color by number or letter',
     render(ctx) {
       const list = (ctx.lessons.colorPictures || ['pumpkin', 'apple']).filter((k) => PICS[k]);
-      const key = list[(ctx.prog.i || 0) % list.length]; ctx.prog.i = (ctx.prog.i || 0) + 1; ctx.saveProg();
-      const pic = PICS[key];
+      const n = ctx.prog.i || 0; ctx.prog.i = n + 1;
+      let key, pic;
+      // Mostly brand-new pictures from the picture maker (cbn.js); every 6th round one of this week's hand-drawn ones.
+      if (window.CBN && (n % 6 !== 5 || !list.length)) {
+        const seen = Array.isArray(ctx.prog.seen) ? ctx.prog.seen : [];
+        const lets = (ctx.lessons.spyLetters || []).concat(ctx.lessons.traceLetters || []);
+        const made = window.CBN.make({ seen, letters: n % 4 === 3 ? lets : null });
+        key = made.key; pic = made.pic;
+        ctx.prog.seen = seen.concat([made.sig, made.full]).slice(-120);
+      } else { key = list[Math.floor(n / 6) % list.length]; pic = PICS[key]; }
+      ctx.saveProg();
       const keyOf = {}; pic.keys.forEach((k) => { keyOf[k[0]] = k; });
       ctx.root.innerHTML = '';
       const wrap = $('<div class="play"><div class="main card center"></div><div class="side paints' + (pic.keys.length > 4 ? ' five' : '') + '"></div></div>');
