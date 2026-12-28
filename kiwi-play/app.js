@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.26.0';
+  const APP_VERSION = '1.27.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -254,7 +254,7 @@
     if (a.id === 'words') return '<div class="tile-art" style="background:' + a.tint + '">' + ART.pic('cat') + '</div>';
     if (a.id === 'puzzles') return '<div class="tile-art" style="background:' + a.tint + '"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="42" cy="42" r="25" fill="#FFFFFF" stroke="#2F6F6A" stroke-width="9"/><path d="M61 61 L86 86" stroke="#2F6F6A" stroke-width="12" stroke-linecap="round"/><path d="M34 46 C30 40 32 30 42 30 C52 30 54 40 50 46 L42 54 Z" fill="#C9473A"/></svg></div>';
     if (a.id === 'stories') return '<div class="tile-art" style="background:' + a.tint + '">' + ART.pic('book') + '</div>';
-    if (a.id === 'make') return '<div class="tile-art" style="background:' + a.tint + '">' + DI.crayon + '</div>';
+    if (a.id === 'make') return '<div class="tile-art" style="background:' + a.tint + '"><img class="tile-img" src="art/tiles/make.png" alt=""></div>';
     return '<div class="tile-art" style="background:' + a.tint + '">' + ART.face('happy') + '</div>';
   }
 
@@ -609,7 +609,7 @@
   }
 
   /* ---------- offline check (grown-ups) ---------- */
-  const OFFLINE_FILES = ['index.html', 'style.css', 'art.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json'];
+  const OFFLINE_FILES = ['index.html', 'style.css', 'art.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/tiles/make.png'];
   function offlineStatus() {
     if (!('caches' in window) || !navigator.serviceWorker) return Promise.resolve(null);
     return caches.keys().then((ks) => { const k = ks.filter((x) => x.indexOf('jla-') === 0).pop(); if (!k) return { ok: false, have: 0 }; return caches.open(k).then((c) => Promise.all(OFFLINE_FILES.map((f) => c.match(f, { ignoreSearch: true })))).then((r) => ({ ok: r.every(Boolean), have: r.filter(Boolean).length })); }).catch(() => null);
@@ -644,7 +644,20 @@
   // All coloring pages: trucks and superheroes from pages.js, plus the original set
   const PG = (window.PAGES || { trucks: {}, heroes: {} });
   const PAGE_GROUPS = { trucks: PG.trucks || {}, heroes: PG.heroes || {}, more: DTPL };
+  // AI-drawn coloring pages (Hugging Face, Qwen-Image), black outlines on a see-through background. They replace the
+  // hand-drawn page of the same name; the outline sits on top while he colors and is merged in when the picture saves.
+  const AI_PAGES = {
+    firetruck: { src: 'art/pages/firetruck.png', w: 1100, h: 777 },
+    dumptruck: { src: 'art/pages/dumptruck.png', w: 1092, h: 696 },
+    starhero: { src: 'art/pages/starhero.png', w: 643, h: 762 }
+  };
+  const aiRect = (p) => { const s = Math.min(DW * 0.94 / p.w, DH * 0.94 / p.h), w = p.w * s, h = p.h * s; return [(DW - w) / 2, (DH - h) / 2, w, h]; };
+  Object.keys(AI_PAGES).forEach((k) => {
+    const p = AI_PAGES[k], r = aiRect(p), img = '<image href="' + p.src + '" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '"/>';
+    ['trucks', 'heroes'].forEach((g) => { if (PAGE_GROUPS[g][k] !== undefined) PAGE_GROUPS[g][k] = img; });
+  });
   const ALL_TPL = Object.assign({}, DTPL, PG.trucks || {}, PG.heroes || {});
+  Object.keys(AI_PAGES).forEach((k) => { const p = AI_PAGES[k], r = aiRect(p); ALL_TPL[k] = '<image href="' + p.src + '" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '"/>'; });
   const tplSvg = (k, cls) => '<svg viewBox="0 0 ' + DW + ' ' + DH + '" class="' + (cls || 'dr-outline') + '" aria-hidden="true">' + (ALL_TPL[k] || '') + '</svg>';
   function artDB() { return new Promise((res, rej) => { if (!window.indexedDB) { rej(new Error('no indexedDB')); return; } const r = indexedDB.open('kiwi-play-drawing', 1); r.onupgradeneeded = () => r.result.createObjectStore('pics', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
   function artOp(mode, fn) { return artDB().then((d) => new Promise((res, rej) => { const tx = d.transaction('pics', mode); const q = fn(tx.objectStore('pics')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); })); }
@@ -722,8 +735,9 @@
         const out = document.createElement('canvas'); out.width = DW; out.height = DH; const o = out.getContext('2d'); o.drawImage(cv, 0, 0);
         const finish = () => out.toBlob((b) => { cur.png = b; cur.updated = Date.now(); artOp('readwrite', (s) => s.put(cur)).then(res, res); }, 'image/png');
         if (!cur.template) { finish(); return; }
-        const im = new Image(); im.onload = () => { o.drawImage(im, 0, 0, DW, DH); finish(); }; im.onerror = finish;
-        im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + DW + ' ' + DH + '">' + (ALL_TPL[cur.template] || '') + '</svg>');
+        const ai = AI_PAGES[cur.template];
+        const im = new Image(); im.onload = () => { if (ai) { const r = aiRect(ai); o.drawImage(im, r[0], r[1], r[2], r[3]); } else o.drawImage(im, 0, 0, DW, DH); finish(); }; im.onerror = finish;
+        im.src = ai ? ai.src : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + DW + ' ' + DH + '">' + (ALL_TPL[cur.template] || '') + '</svg>');
       });
     }
     const colorsEl = el.querySelector('.dr-colors'), sizesEl = el.querySelector('.dr-sizes'), er = el.querySelector('#eraser');
@@ -892,7 +906,7 @@
   /* Grown-ups "Load newest version": pulls every file fresh from the website (skipping all caches), swaps it into the
      tablet's offline copy, updates the offline helper, then restarts the app in place. If any file fails to download,
      nothing is changed, so the working offline copy is never half-replaced. Settings, log and drawings are untouched. */
-  const SITE_FILES = ['./', 'index.html', 'style.css', 'art.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+  const SITE_FILES = ['./', 'index.html', 'style.css', 'art.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/tiles/make.png'];
   async function hardRefresh(btn) {
     const status = (t) => { btn.textContent = t; };
     if (!navigator.onLine) { status('Offline — connect to Wi-Fi'); return; }

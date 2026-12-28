@@ -424,3 +424,6 @@ h1 { margin: 0; font-size: 48px; font-weight: 700; }
 .screen.grown .g-grid { flex: none; grid-template-rows: none; grid-auto-rows: auto; align-items: start; }
 .screen.grown .g-card { min-height: auto; }
 .screen.grown .g-card.wide .log { max-height: 360px; }
+
+/* v1.27: AI-drawn home tile pictures */
+.tile-art .tile-img { width: 82%; height: 82%; object-fit: contain; pointer-events: none; }
