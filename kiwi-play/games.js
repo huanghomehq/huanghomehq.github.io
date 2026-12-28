@@ -10,6 +10,7 @@
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const NUMW = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const single = (t) => ({ hero: 'superhero', firetruck: 'fire truck', dumptruck: 'dump truck' }[t] || t);
   const plural = (t) => ({ leaf: 'leaves', scarecrow: 'scarecrows', hero: 'superheroes', firetruck: 'fire trucks', dumptruck: 'dump trucks', cone: 'cones', bus: 'buses', fish: 'fish', dish: 'dishes' }[t] || t + 's');
 
   /* ---------------- Letter tracing ---------------- */
@@ -239,7 +240,7 @@
         const b = $('<button class="num-btn">' + v + '</button>');
         b.addEventListener('click', () => {
           if (solved) return;
-          if (v === n) { solved = true; b.classList.add('right'); blank.textContent = n; blank.classList.add('filled'); ctx.winText = 'I see ' + NUMW[n] + ' ' + (n === 1 ? thing : plurals) + '!'; ctx.win({ n, thing }); }
+          if (v === n) { solved = true; b.classList.add('right'); blank.textContent = n; blank.classList.add('filled'); ctx.winText = 'I see ' + NUMW[n] + ' ' + (n === 1 ? single(thing) : plurals) + '!'; ctx.win({ n, thing }); }
           else { ctx.miss(); b.classList.add('nope'); ctx.msg('Let’s count together. Touch each one.'); }
         });
         side.appendChild(b);

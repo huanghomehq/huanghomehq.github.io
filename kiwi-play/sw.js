@@ -1,6 +1,6 @@
 /* Kiwi Play offline support. Only removes its own old caches (other apps share this web address). Everything is served from the tablet's saved copy first, so the app opens with no connection.
    When online, each file is quietly re-downloaded in the background; the new copy is used the next time the app opens. */
-const CACHE = 'jla-v1-25-3';
+const CACHE = 'jla-v1-26';
 const FILES = ['./', 'index.html', 'style.css', 'art.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,6 +15,16 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   const font = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (url.origin !== self.location.origin && !font) return;
+  // Recorded voice: its own store that survives app updates. Recordings: saved copy first. List: newest first.
+  if (url.pathname.indexOf('/voice/') >= 0) {
+    e.respondWith(caches.open('kiwi-voice').then((c) => {
+      if (/manifest\.json$/.test(url.pathname)) {
+        return fetch(req).then((res) => { if (res && res.ok) c.put(req, res.clone()); return res; }).catch(() => c.match(req)).then((r) => r || new Response('{}', { status: 504 }));
+      }
+      return c.match(req).then((hit) => hit || fetch(req).then((res) => { if (res && res.ok) c.put(req, res.clone()); return res; }).catch(() => new Response('', { status: 504 })));
+    }));
+    return;
+  }
   e.respondWith(caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => {
     const net = fetch(req).then((res) => { if (res && (res.ok || res.type === 'opaque')) c.put(req, res.clone()); return res; }).catch(() => null);
     if (hit) { e.waitUntil(net); return hit; }

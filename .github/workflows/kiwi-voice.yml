@@ -23,16 +23,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Make the voice audition
+      - name: Make the voice audition (once)
         env:
           GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
-        run: python3 kiwi-play-tools/voice/audition.py
+        run: |
+          if [ -f kiwi-play/voice-audition/index.html ]; then echo "audition already made"; else python3 kiwi-play-tools/voice/audition.py; fi
+
+      - name: Record every line the app says (only new lines)
+        if: hashFiles('kiwi-play-tools/voice/lines.json') != ''
+        env:
+          GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
+        run: python3 kiwi-play-tools/voice/generate.py
 
       - name: Save the audio to the site
         run: |
           git config user.name "kiwi-play-bot"
           git config user.email "kiwi-play-bot@users.noreply.github.com"
-          git add kiwi-play/voice-audition
+          git add kiwi-play/voice-audition kiwi-play/voice
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          git commit -m "Kiwi Play voice audition (generated)"
+          git commit -m "Kiwi Play voice recordings (generated)"
           for i in 1 2 3; do git pull --rebase origin main && git push origin main && break; sleep 5; done

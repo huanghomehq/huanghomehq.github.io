@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.25.3';
+  const APP_VERSION = '1.26.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -28,7 +28,7 @@
     feelings: [{ who: 'Sam', scene: 'icecream', text: 'Oh no! Sam’s ice cream fell down.', answer: 'sad', help: 'A hug could help.' }]
   };
 
-  const DEF_SETTINGS = { perSet: 3, dailyMin: 15, countMax: 10, sound: true, voiceName: '', voiceStyle: 'calm', extra: { date: '', mins: 0 } };
+  const DEF_SETTINGS = { perSet: 3, dailyMin: 15, countMax: 10, sound: true, voiceName: '', voiceStyle: 'calm', voicePack: 'turns', extra: { date: '', mins: 0 } };
   let settings = Object.assign({}, DEF_SETTINGS, load('settings', {}));
   let lessons = load('lessons', null) || FALLBACK_LESSONS;
   let usage = load('usage', { date: today(), secs: 0 });
@@ -121,16 +121,79 @@
     const u = new SpeechSynthesisUtterance(text); u.rate = st.rate; u.pitch = st.pitch; u.volume = 1; if (v) { u.voice = v; u.lang = v.lang; }
     return u;
   }
+  /* ---------- recorded voice ----------
+     Every sentence the app says was recorded with two warm Google voices: A "Sulafat" and F "Puck". They take turns
+     round by round (one voice for a whole screen). Recordings play from the tablet's offline store, so they work on a
+     plane and in browsers with no voice of their own. Anything not recorded (e.g. a line with his name, which stays
+     off the public site) falls back to the tablet's own voice. Grown-ups can pick A only, F only, or the tablet voice. */
+  const VPACK_DIR = 'voice/v1/', VPACK_CACHE = 'kiwi-voice';
+  const VOICE_PACKS = { turns: 'Take turns', a: 'Sulafat (warm)', f: 'Puck (upbeat)', device: 'Tablet voice' };
+  let vpack = null, vpackLoading = null, packVoice = Math.random() < 0.5 ? 'a' : 'f', vToken = 0, vpackSaved = 0, vpackTotal = 0;
+  const vAudio = new Audio(); vAudio.preload = 'auto';
+  const clipKey = (s) => String(s).replace(/—/g, ', ').replace(/…/g, '. ').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+  function loadVoicePack() {
+    if (vpackLoading) return vpackLoading;
+    vpackLoading = fetch(VPACK_DIR + 'manifest.json').then((r) => (r.ok ? r.json() : null)).then((m) => { vpack = m && m.clips ? m : null; if (vpack) setTimeout(saveVoicePack, 5000); return vpack; }).catch(() => null);
+    return vpackLoading;
+  }
+  const voicePackSetting = () => settings.voicePack || 'turns';
+  const recordedMode = () => voicePackSetting() !== 'device' && !!vpack;
+  function nextRoundVoice() { if (voicePackSetting() === 'turns') packVoice = packVoice === 'a' ? 'f' : 'a'; }
+  const currentPackVoice = () => { const p = voicePackSetting(); return p === 'a' || p === 'f' ? p : packVoice; };
+  function clipsFor(chunk) {
+    const c = vpack.clips, k = clipKey(chunk);
+    if (c[k]) return [c[k]];
+    const nm = kidName();
+    if (nm && k.indexOf(nm) >= 0) { const k2 = clipKey(k.split(nm).join('').replace(/\s*,\s*([.!?])/g, '$1').replace(/\s+([.!?,])/g, '$1')); if (c[k2]) return [c[k2]]; }
+    const parts = k.split(/,\s*/); // lists, e.g. "Look for a sock, a shell, and the letter U."
+    if (parts.length > 1) { const ids = parts.map((p) => c[clipKey(p)]); if (ids.every(Boolean)) return ids; }
+    return null;
+  }
+  function stopClips() { vToken++; try { vAudio.pause(); } catch (e) {} }
+  function runItems(items, token) {
+    if (token !== vToken || !items.length) return;
+    const it = items.shift(); let done = false;
+    const next = () => { if (done) return; done = true; setTimeout(() => runItems(items, token), 150); };
+    if (it.id) {
+      vAudio.onended = next; vAudio.onerror = next;
+      vAudio.src = VPACK_DIR + currentPackVoice() + '/' + it.id + '.mp3';
+      try { const p = vAudio.play(); if (p && p.catch) p.catch(next); } catch (e) { next(); }
+    } else if ('speechSynthesis' in window) {
+      try { if (!voice) pickVoice(); const u = utter(it.text); u.onend = u.onerror = next; speechSynthesis.speak(u); } catch (e) { next(); }
+    } else next();
+  }
+  async function saveVoicePack() {
+    if (!vpack || !('caches' in window) || !navigator.onLine) return;
+    try {
+      const c = await caches.open(VPACK_CACHE), ids = Array.from(new Set(Object.values(vpack.clips))), urls = [];
+      ['a', 'f'].forEach((v) => ids.forEach((id) => urls.push(new URL(VPACK_DIR + v + '/' + id + '.mp3', location.href).href)));
+      vpackTotal = urls.length; vpackSaved = 0;
+      for (let i = 0; i < urls.length; i += 6) {
+        if (!navigator.onLine) break;
+        await Promise.all(urls.slice(i, i + 6).map(async (u) => { try { if (await c.match(u)) { vpackSaved++; return; } const r = await fetch(u); if (r.ok) { await c.put(u, r); vpackSaved++; } } catch (e) {} }));
+      }
+    } catch (e) {}
+  }
+  loadVoicePack();
+
   function speak(t) {
-    if (!settings.sound || !('speechSynthesis' in window) || !t) return;
+    if (!settings.sound || !t) return;
     // Android speech engines can fall over when speech is cancelled and restarted many times in a row, so quick taps
     // only cancel once and the last thing asked for is spoken after a short pause.
-    speakText = t; clearTimeout(speakT);
-    try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
+    speakText = t; clearTimeout(speakT); stopClips();
+    const tts = 'speechSynthesis' in window;
+    try { if (tts && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {}
     speakT = setTimeout(() => {
+      const chunks = speechChunks(speakText);
+      if (recordedMode()) {
+        const items = [];
+        chunks.forEach((ch) => { const ids = clipsFor(ch); if (ids) ids.forEach((id) => items.push({ id })); else items.push({ text: ch }); });
+        if (items.some((x) => x.id)) { runItems(items, ++vToken); return; }
+      }
+      if (!tts) return;
       try {
         if (!voice) pickVoice();
-        speechChunks(speakText).forEach((c) => { const u = utter(c); speakU = u; u.onend = u.onerror = () => { if (speakU === u) speakU = null; }; speechSynthesis.speak(u); });
+        chunks.forEach((c) => { const u = utter(c); speakU = u; u.onend = u.onerror = () => { if (speakU === u) speakU = null; }; speechSynthesis.speak(u); });
       } catch (e) { /* no voice on this device */ }
     }, 180);
   }
@@ -174,7 +237,7 @@
   }
 
   /* ---------- screens ---------- */
-  function show(name, el) { screen = name; stage.innerHTML = ''; stage.appendChild(el); clearTimeout(speakT); try { if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {} }
+  function show(name, el) { screen = name; stage.innerHTML = ''; stage.appendChild(el); clearTimeout(speakT); stopClips(); try { if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {} }
 
   function boot() {
     const el = $('<div class="screen boot"><div class="avatar big">' + initial() + '</div><h1>' + hiName() + '</h1><button class="kid-btn go huge" id="start" aria-label="Play">' + ART.icon.play + '</button></div>');
@@ -276,6 +339,7 @@
   }
 
   function runSet(set) {
+    nextRoundVoice();
     save('resume', set);
     markAlive('playing ' + (GAMES[set.list[set.i]] ? GAMES[set.list[set.i]].title : set.list[set.i]) + ', round ' + (set.results.length + 1));
     const id = set.list[set.i];
@@ -763,7 +827,8 @@
       '<h2>Settings</h2>' + stepper('dailyMin', 'Daily limit', 5, 60, 5, ' min') + stepper('countMax', 'Count up to', 3, 20, 1) +
       '<div class="set-row"><span>Child’s name (stays on this tablet)</span><input id="kidname" class="g-input" type="text" maxlength="20" value="' + esc(kidName()) + '" placeholder="Name"></div>' +
       '<div class="set-row"><span>Voice</span><button class="g-btn" id="voice">' + (settings.sound ? 'On' : 'Off') + '</button><button class="g-btn" id="vtest">Test voice</button></div><div class="muted" id="vres" style="font-size:14px;margin-top:6px"></div>' +
-      '<div class="set-row" style="margin-top:10px"><span>Speaking style</span><span id="vstyles"></span></div>' +
+      '<div class="set-row" style="margin-top:10px"><span>Recorded voice</span><span id="vpacks"></span></div><div class="muted" id="vpackstat" style="font-size:14px;margin-top:4px"></div>' +
+      '<div class="set-row" style="margin-top:10px"><span>Speaking style <span class="muted" style="font-size:13px">(tablet voice)</span></span><span id="vstyles"></span></div>' +
       '<div style="margin-top:8px"><div class="muted" style="font-size:14px">Which voice? Tap one to hear it. The tablet only offers the voices installed on it.</div><div id="vlist" class="vlist"></div></div></section>' +
       '<section class="g-card wide"><div class="g-head"><h2>' + (kidName() ? esc(kidName()) + '’s work' : 'Work log') + '</h2><div class="g-btns"><button class="g-btn" id="export">Send / save log</button><button class="g-btn" id="update">Check for new lessons</button><button class="g-btn" id="clear">Clear log</button></div></div>' +
       '<div class="log"><table><thead><tr><th>When</th><th>Game</th><th>How it went</th><th>Wrong tries</th><th>Time</th></tr></thead><tbody>' +
@@ -787,6 +852,21 @@
     el.querySelector('#voice').addEventListener('click', (e) => { settings.sound = !settings.sound; save('settings', settings); e.target.textContent = settings.sound ? 'On' : 'Off'; });
     el.querySelector('#vtest').addEventListener('click', () => voiceTest(el.querySelector('#vres')));
     voicePicker(el);
+    // Recorded voice: take turns (default), one voice, or the tablet's own voice.
+    const packsEl = el.querySelector('#vpacks'), packStat = el.querySelector('#vpackstat');
+    const drawPacks = () => {
+      packsEl.innerHTML = Object.keys(VOICE_PACKS).map((k) => '<button class="g-btn' + (voicePackSetting() === k ? ' primary' : '') + '" data-p="' + k + '">' + VOICE_PACKS[k] + '</button>').join(' ');
+      packsEl.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+        settings.voicePack = b.dataset.p; save('settings', settings); drawPacks();
+        if (b.dataset.p === 'a' || b.dataset.p === 'f') packVoice = b.dataset.p;
+        speak("Hi! Let's trace the letter U together. Start on the yellow dot.");
+      }));
+      packStat.textContent = !vpack ? 'Recorded voice not downloaded yet (needs Wi-Fi once).' :
+        (vpackTotal ? 'Saved for offline: ' + vpackSaved + ' of ' + vpackTotal + ' recordings' + (vpackSaved >= vpackTotal ? ' ✓' : ' (keep the app open on Wi-Fi to finish)') : 'Saving recordings for offline…');
+    };
+    drawPacks();
+    const packTick = setInterval(() => { if (!document.body.contains(packStat)) { clearInterval(packTick); return; } drawPacks(); }, 3000);
+    loadVoicePack().then(drawPacks);
     el.querySelector('#export').addEventListener('click', exportLog);
     el.querySelector('#update').addEventListener('click', () => {
       if (!navigator.onLine) { grownups('You’re offline. Connect to Wi-Fi and try again.'); return; }
@@ -876,6 +956,12 @@
   /* Grown-ups "Test voice": speaks a sentence and reports what this browser actually did, so speech can be checked on the tablet. */
   function voiceTest(out) {
     const show = (t) => { out.textContent = t; };
+    if (recordedMode() && clipsFor('Hi! The voice is working.')) {
+      if (!settings.sound) { show('Voice is turned Off above, so the games stay silent.'); return; }
+      speak('Hi! The voice is working.');
+      show('✓ Playing the recorded voice: ' + (currentPackVoice() === 'a' ? 'Sulafat' : 'Puck') + (voicePackSetting() === 'turns' ? ' (the voices take turns each round)' : '') + '. If you hear nothing, turn up the volume.');
+      return;
+    }
     if (!('speechSynthesis' in window)) { show('✗ This browser has no speech support, so instructions will only be shown as text.'); return; }
     const vs = speechSynthesis.getVoices(); pickVoice();
     const info = vs.length + ' voice' + (vs.length === 1 ? '' : 's') + ' found' + (voice ? ', using "' + voice.name + '" (' + voice.lang + ')' : vs.length ? ', none in English' : ' (the tablet may still be loading them; try again in a few seconds)');
