@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.29.0';
+  const APP_VERSION = '1.30.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -661,7 +661,7 @@
     const p = AI_PAGES[k], r = aiRect(p), img = '<image href="' + p.src + '" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '"/>';
     ['trucks', 'heroes'].forEach((g) => { if (PAGE_GROUPS[g][k] !== undefined) PAGE_GROUPS[g][k] = img; });
   });
-  const ALL_TPL = Object.assign({}, DTPL, PG.trucks || {}, PG.heroes || {});
+  const ALL_TPL = Object.assign({}, DTPL, PG.trucks || {}, PG.heroes || {}, PG.mix || {});
   Object.keys(AI_PAGES).forEach((k) => { const p = AI_PAGES[k], r = aiRect(p); ALL_TPL[k] = '<image href="' + p.src + '" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '"/>'; });
   const tplSvg = (k, cls) => '<svg viewBox="0 0 ' + DW + ' ' + DH + '" class="' + (cls || 'dr-outline') + '" aria-hidden="true">' + (ALL_TPL[k] || '') + '</svg>';
   function artDB() { return new Promise((res, rej) => { if (!window.indexedDB) { rej(new Error('no indexedDB')); return; } const r = indexedDB.open('kiwi-play-drawing', 1); r.onupgradeneeded = () => r.result.createObjectStore('pics', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
@@ -770,11 +770,13 @@
     const fill = () => {
       grid.innerHTML = '';
       const blank = $('<button class="dr-tpl blank" aria-label="Blank page"></button>'); blank.addEventListener('click', () => studio(null)); grid.appendChild(blank);
-      Object.keys(PAGE_GROUPS[pickerTab]).forEach((k) => { const b = $('<button class="dr-tpl" aria-label="' + k + ' to color">' + tplSvg(k, 'dr-tpl-svg') + '</button>'); b.addEventListener('click', () => studio({ id: 'p' + Date.now(), template: k, png: null, updated: Date.now() })); grid.appendChild(b); });
+      // one mixed grid (no tabs), shuffled each time, so new pictures turn up in different spots
+      const keys = Object.keys(ALL_TPL).filter((k) => ALL_TPL[k]); for (let i = keys.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [keys[i], keys[j]] = [keys[j], keys[i]]; }
+      keys.forEach((k) => { const b = $('<button class="dr-tpl" aria-label="' + k + ' to color">' + tplSvg(k, 'dr-tpl-svg') + '</button>'); b.addEventListener('click', () => studio({ id: 'p' + Date.now(), template: k, png: null, updated: Date.now() })); grid.appendChild(b); });
       tabs.querySelectorAll('button[data-t]').forEach((t) => t.classList.toggle('on', t.dataset.t === pickerTab));
       grid.scrollTop = 0;
     };
-    Object.keys(PAGE_GROUPS).forEach((t) => {
+    [].forEach((t) => {
       const icon = { trucks: 'firetruck', heroes: 'starhero', more: 'pumpkin' }[t];
       const b = $('<button class="dr-tab" data-t="' + t + '" aria-label="' + t + '">' + tplSvg(icon, 'dr-tab-svg') + '</button>');
       b.addEventListener('click', () => { pickerTab = t; fill(); }); tabs.appendChild(b);
