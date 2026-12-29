@@ -59,6 +59,7 @@ jobs:
         with:
           name: kiwi-play-apk
           path: kiwi-play.apk
+          retention-days: 1   # the release download link is the real copy; keep GitHub storage near zero
 
       - name: Publish download link
         env:
