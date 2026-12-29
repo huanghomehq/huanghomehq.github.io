@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.28.0';
+  const APP_VERSION = '1.29.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -609,7 +609,7 @@
   }
 
   /* ---------- offline check (grown-ups) ---------- */
-  const OFFLINE_FILES = ['index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/tiles/make.png'];
+  const OFFLINE_FILES = ['index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png'];
   function offlineStatus() {
     if (!('caches' in window) || !navigator.serviceWorker) return Promise.resolve(null);
     return caches.keys().then((ks) => { const k = ks.filter((x) => x.indexOf('jla-') === 0).pop(); if (!k) return { ok: false, have: 0 }; return caches.open(k).then((c) => Promise.all(OFFLINE_FILES.map((f) => c.match(f, { ignoreSearch: true })))).then((r) => ({ ok: r.every(Boolean), have: r.filter(Boolean).length })); }).catch(() => null);
@@ -649,7 +649,12 @@
   const AI_PAGES = {
     firetruck: { src: 'art/pages/firetruck.png', w: 1100, h: 777 },
     dumptruck: { src: 'art/pages/dumptruck.png', w: 1092, h: 696 },
-    starhero: { src: 'art/pages/starhero.png', w: 643, h: 762 }
+    starhero: { src: 'art/pages/starhero.png', w: 643, h: 762 },
+    garbage: { src: 'art/pages/garbage.png', w: 1200, h: 682 },
+    mixer: { src: 'art/pages/mixer.png', w: 1200, h: 797 },
+    tractor: { src: 'art/pages/tractor.png', w: 1200, h: 984 },
+    digger: { src: 'art/pages/digger.png', w: 1200, h: 952 },
+    tow: { src: 'art/pages/tow.png', w: 1200, h: 828 }
   };
   const aiRect = (p) => { const s = Math.min(DW * 0.94 / p.w, DH * 0.94 / p.h), w = p.w * s, h = p.h * s; return [(DW - w) / 2, (DH - h) / 2, w, h]; };
   Object.keys(AI_PAGES).forEach((k) => {
@@ -906,7 +911,7 @@
   /* Grown-ups "Load newest version": pulls every file fresh from the website (skipping all caches), swaps it into the
      tablet's offline copy, updates the offline helper, then restarts the app in place. If any file fails to download,
      nothing is changed, so the working offline copy is never half-replaced. Settings, log and drawings are untouched. */
-  const SITE_FILES = ['./', 'index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/tiles/make.png'];
+  const SITE_FILES = ['./', 'index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png'];
   async function hardRefresh(btn) {
     const status = (t) => { btn.textContent = t; };
     if (!navigator.onLine) { status('Offline — connect to Wi-Fi'); return; }
