@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.31.0';
+  const APP_VERSION = '1.32.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -319,6 +319,7 @@
       count: s([[28, 34], [50, 34], [72, 34], [28, 62], [50, 62], [72, 62]].map(([x, y]) => '<circle cx="' + x + '" cy="' + y + '" r="9" fill="#E08A3C" stroke="#2B3B39" stroke-width="3"/>').join('')),
       color: s('<path d="M20 80 L70 30 L80 40 L30 90 Z" fill="#C9473A" stroke="#2B3B39" stroke-width="4" stroke-linejoin="round"/><path d="M70 30 L78 16 L88 26 L80 40 Z" fill="#F2D27E" stroke="#2B3B39" stroke-width="4" stroke-linejoin="round"/><text x="34" y="44" font-family="Andika, sans-serif" font-weight="700" font-size="30" fill="#2F6F6A">1</text>'),
       hidden: s('<rect x="10" y="14" width="80" height="62" rx="8" fill="#DCEBE8" stroke="#2B3B39" stroke-width="4"/><path d="M10 60 C35 50 60 66 90 56 V76 H10 Z" fill="#A9C77A" stroke="#2B3B39" stroke-width="3"/>' + glass('').replace(/44/g, '58').replace('r="28"', 'r="20"').replace('fill="#fff"', 'fill="#fff" fill-opacity="0.7"').replace('M64 64 L84 84', 'M72 72 L88 88')),
+      jigsaw: s('<path d="M14 14 H46 V24 C40 22 36 26 36 30 C36 34 40 38 46 36 V46 H36 C38 40 34 36 30 36 C26 36 22 40 24 46 H14 Z" fill="#F2D27E" stroke="#2B3B39" stroke-width="4" stroke-linejoin="round"/><path d="M50 14 H86 V46 H76 C78 40 74 36 70 36 C66 36 62 40 64 46 H50 V36 C56 38 60 34 60 30 C60 26 56 22 50 24 Z" fill="#9CC6E4" stroke="#2B3B39" stroke-width="4" stroke-linejoin="round"/><path d="M14 50 H24 C22 56 26 60 30 60 C34 60 38 56 36 50 H46 V86 H14 Z" fill="#B7CF8E" stroke="#2B3B39" stroke-width="4" stroke-linejoin="round"/><path d="M50 50 H64 C62 56 66 60 70 60 C74 60 78 56 76 50 H86 V86 H50 Z" fill="#E89AC7" stroke="#2B3B39" stroke-width="4" stroke-linejoin="round" transform="translate(6 6)"/>'),
       diff: s('<rect x="6" y="26" width="40" height="48" rx="6" fill="#DCEBE8" stroke="#2B3B39" stroke-width="4"/><rect x="54" y="26" width="40" height="48" rx="6" fill="#DCEBE8" stroke="#2B3B39" stroke-width="4"/><circle cx="26" cy="50" r="9" fill="#C9473A"/><circle cx="74" cy="50" r="9" fill="#4A6FA5"/>')
     };
   })();

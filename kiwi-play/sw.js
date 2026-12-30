@@ -1,6 +1,6 @@
 /* Kiwi Play offline support. Only removes its own old caches (other apps share this web address). Everything is served from the tablet's saved copy first, so the app opens with no connection.
    When online, each file is quietly re-downloaded in the background; the new copy is used the next time the app opens. */
-const CACHE = 'jla-v1-31';
+const CACHE = 'jla-v1-32';
 const FILES = ['./', 'index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png', 'art/tiles/letters.png', 'art/tiles/numbers.png', 'art/tiles/puzzles.png', 'art/pages/whale.png', 'art/pages/space.png', 'art/scenes/park.jpg'];
 
 self.addEventListener('install', (e) => {

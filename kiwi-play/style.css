@@ -427,3 +427,10 @@ h1 { margin: 0; font-size: 48px; font-weight: 700; }
 
 /* v1.27: AI-drawn home tile pictures */
 .tile-art .tile-img { width: 82%; height: 82%; object-fit: contain; pointer-events: none; }
+
+/* jigsaw */
+.jg-area { padding: 0; overflow: hidden; touch-action: none; }
+.jg-svg { width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.jg-piece { cursor: grab; }
+.jg-piece.lift { filter: drop-shadow(0 8px 10px rgba(31,59,57,.35)); }
+.jg-piece.placed { pointer-events: none; }

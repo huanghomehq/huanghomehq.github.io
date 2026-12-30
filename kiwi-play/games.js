@@ -776,12 +776,113 @@
   };
 
   window.TRACE_SHAPES = LETTERS; // used by tests
-  window.GAMES = { trace, myname: myName, abc, spy, traceNum, nums, count, basket, spyNum, color: colorPic, hidden, diff, maze, rhyme, feelings };
+
+  /* ---------------- Puzzles: jigsaw (drag the pieces into the picture) ---------------- */
+  // Real jigsaw shapes with tabs. Starts at 4 pieces, then 6, then 8 as he finishes puzzles.
+  // Pieces wait in a tray on the LEFT (he is left-handed, so his hand doesn't cover the picture), the board is on the right.
+  const JIG_SIZES = [[2, 2], [3, 2], [4, 2]];
+  function jigEdge(ax, ay, bx, by, dir, s) {
+    // straight edge from a to b, with a knob in the middle pushed out by dir (+1 / -1, 0 = flat)
+    if (!dir) return ' L' + bx + ' ' + by;
+    const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, nx = uy, ny = -ux; // normal points left of travel
+    const P = (u, v) => { const along = L / 2 + (u - 0.5) * s, off = v * s * dir; return Math.round(ax + ux * along + nx * off) + ' ' + Math.round(ay + uy * along + ny * off); };
+    return ' L' + P(0.34, 0) + ' C' + P(0.42, 0) + ' ' + P(0.44, 0.06) + ' ' + P(0.39, 0.12) + ' C' + P(0.32, 0.21) + ' ' + P(0.39, 0.3) + ' ' + P(0.5, 0.3) +
+      ' C' + P(0.61, 0.3) + ' ' + P(0.68, 0.21) + ' ' + P(0.61, 0.12) + ' C' + P(0.56, 0.06) + ' ' + P(0.58, 0) + ' ' + P(0.66, 0) + ' L' + bx + ' ' + by;
+  }
+  const jigsaw = {
+    id: 'jigsaw', area: 'puzzles', title: 'Jigsaw puzzle',
+    render(ctx) {
+      const p = ctx.prog; p.i = (p.i || 0) + 1; p.won = p.won || 0;
+      const lvl = Math.min(JIG_SIZES.length - 1, Math.floor(p.won / 2)); // 2 puzzles at 4 pieces, 2 at 6, then 8
+      const [cols, rows] = lvl === 2 && Math.random() < 0.3 ? JIG_SIZES[1] : JIG_SIZES[lvl];
+      const names = Object.keys(SCENES); const sceneKey = names[(p.i - 1) % names.length]; ctx.saveProg();
+      const art = SCENES[sceneKey].art;
+      const BW = 720, BH = 540, BX = 650, BY = 140, w = BW / cols, h = BH / rows, s = Math.min(w, h);
+      // tabs: for each inner edge, which side bulges
+      const hEdge = [], vEdge = []; // hEdge[r][c]: edge under row r; vEdge[r][c]: edge right of col c
+      for (let r = 0; r < rows; r++) { hEdge.push([]); vEdge.push([]); for (let c = 0; c < cols; c++) { hEdge[r].push(Math.random() < 0.5 ? 1 : -1); vEdge[r].push(Math.random() < 0.5 ? 1 : -1); } }
+      const shape = (r, c) => {
+        // clockwise from top-left; the knob normal is to the left of travel = outward for a clockwise path in SVG? (y down: left of travel on top edge is up = outward)
+        let d = 'M0 0';
+        d += jigEdge(0, 0, w, 0, r === 0 ? 0 : -hEdge[r - 1][c], s);
+        d += jigEdge(w, 0, w, h, c === cols - 1 ? 0 : vEdge[r][c], s);
+        d += jigEdge(w, h, 0, h, r === rows - 1 ? 0 : hEdge[r][c], s);
+        d += jigEdge(0, h, 0, 0, c === 0 ? 0 : -vEdge[r][c - 1], s);
+        return d + ' Z';
+      };
+      ctx.root.innerHTML = '';
+      const wrap = $('<div class="play"><div class="main card jg-area"></div></div>');
+      ctx.root.appendChild(wrap);
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 1400 800'); svg.setAttribute('class', 'jg-svg');
+      wrap.querySelector('.jg-area').appendChild(svg);
+      let h0 = '<defs>';
+      const pieces = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const id = 'jgc' + r + '_' + c; h0 += '<clipPath id="' + id + '"><path d="' + shape(r, c) + '"/></clipPath>'; pieces.push({ r, c, id }); }
+      h0 += '</defs>';
+      // the board: a faint copy of the picture and the piece outlines, so he can see where things go
+      h0 += '<rect x="' + (BX - 8) + '" y="' + (BY - 8) + '" width="' + (BW + 16) + '" height="' + (BH + 16) + '" rx="14" fill="#F4F1E8" stroke="#C9D3D0" stroke-width="4"/>';
+      h0 += '<g opacity="0.22" transform="translate(' + BX + ' ' + BY + ') scale(' + (BW / 800) + ')">' + art + '</g>';
+      h0 += '<g fill="none" stroke="#9AABA7" stroke-width="3" stroke-dasharray="10 8">' + pieces.map((q) => '<path transform="translate(' + (BX + q.c * w) + ' ' + (BY + q.r * h) + ')" d="' + shape(q.r, q.c) + '"/>').join('') + '</g>';
+      h0 += '<rect x="16" y="16" width="590" height="768" rx="22" fill="#E7EEEC"/>';
+      svg.innerHTML = h0;
+      // the pieces wait in the tray, shrunk to fit a 2-column grid; a piece grows to full size when he picks it up
+      const order = shuffle(pieces);
+      const trayX = 16, trayY = 16, trayW = 590, trayH = 768, pad = s * 0.32, colsT = 2, rowsT = Math.ceil(order.length / colsT);
+      const cellW = trayW / colsT, cellH = trayH / rowsT, ts = Math.min(1, cellW / (w + 2 * pad), cellH / (h + 2 * pad)) * 0.92;
+      const place = (q, x, y, k) => { q.x = x; q.y = y; q.k = k; q.g.setAttribute('transform', 'translate(' + x + ' ' + y + ') scale(' + k + ')'); };
+      const toTray = (q) => place(q, q.hx, q.hy, ts);
+      order.forEach((q, k) => {
+        const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'jg-piece');
+        g.innerHTML = '<g clip-path="url(#' + q.id + ')"><g transform="translate(' + (-q.c * w) + ' ' + (-q.r * h) + ') scale(' + (BW / 800) + ')">' + art + '</g></g>' +
+          '<path d="' + shape(q.r, q.c) + '" fill="none" stroke="#2B3B39" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+        const cx = trayX + (k % colsT + 0.5) * cellW, cy = trayY + (Math.floor(k / colsT) + 0.5) * cellH;
+        q.hx = Math.round(cx - w * ts / 2); q.hy = Math.round(cy - h * ts / 2);
+        q.tx = BX + q.c * w; q.ty = BY + q.r * h; q.g = g; q.done = false;
+        svg.appendChild(g); toTray(q);
+      });
+      const toSvg = (e) => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+      let drag = null, placed = 0, finished = false;
+      order.forEach((q) => {
+        q.g.addEventListener('pointerdown', (e) => {
+          if (q.done || finished || drag) return;
+          e.preventDefault(); const pt = toSvg(e); drag = { q, id: e.pointerId };
+          svg.appendChild(q.g); q.g.classList.add('lift'); try { q.g.setPointerCapture(e.pointerId); } catch (_) {}
+          place(q, pt.x - w / 2, pt.y - h / 2, 1); // full size, centered under the finger
+        });
+        q.g.addEventListener('pointermove', (e) => {
+          if (!drag || drag.q !== q || e.pointerId !== drag.id) return;
+          const pt = toSvg(e); place(q, Math.max(-w / 2, Math.min(1400 - w / 2, pt.x - w / 2)), Math.max(-h / 2, Math.min(800 - h / 2, pt.y - h / 2)), 1);
+        });
+        const drop = (e) => {
+          if (!drag || drag.q !== q || e.pointerId !== drag.id) return;
+          drag = null; q.g.classList.remove('lift');
+          if (Math.hypot(q.x - q.tx, q.y - q.ty) < s * 0.38) {
+            // close enough: it clicks into place
+            place(q, q.tx, q.ty, 1); q.done = true; placed++; q.g.classList.add('placed');
+            svg.insertBefore(q.g, svg.querySelector('.jg-piece'));
+            if (placed === order.length) {
+              finished = true; p.won++; ctx.saveProg();
+              svg.querySelectorAll('.jg-piece path').forEach((el) => el.setAttribute('stroke-opacity', '0.15'));
+              ctx.winText = 'You did the puzzle!'; ctx.win({ pieces: order.length, picture: sceneKey });
+            } else if (placed === 1) ctx.msg('It fits!');
+          } else {
+            const onBoard = q.x + w > BX && q.x < BX + BW && q.y + h > BY && q.y < BY + BH;
+            if (onBoard) { ctx.miss(); ctx.msg('Try another spot.'); }
+            toTray(q); // back to its place in the tray
+          }
+        };
+        q.g.addEventListener('pointerup', drop); q.g.addEventListener('pointercancel', drop);
+      });
+      ctx.say('Make the picture! Drag the pieces into the puzzle.');
+    }
+  };
+  window.GAMES = { trace, myname: myName, abc, spy, traceNum, nums, count, basket, spyNum, color: colorPic, hidden, diff, jigsaw, maze, rhyme, feelings };
   window.AREAS = [
     { id: 'letters', name: 'Letters', games: ['trace', 'myname', 'spy'], tint: '#DCEBE8' },
     { id: 'numbers', name: 'Numbers', games: ['count', 'traceNum', 'spyNum'], tint: '#FBEBD0' },
     { id: 'make', name: 'Art', games: ['color'], tint: '#E6E3F0' },
-    { id: 'puzzles', name: 'Puzzles', games: ['hidden', 'diff'], tint: '#E1ECEA' }
+    { id: 'puzzles', name: 'Puzzles', games: ['jigsaw', 'hidden', 'diff'], tint: '#E1ECEA' }
     // Hidden for now (code kept): Fill the basket (basket), Stories ({ id: 'stories', name: 'Stories', games: [], tint: '#DCE6F2' }), Mazes (maze), Rhymes and Feelings (games kept): { id: 'words', ... ['rhyme'] }, { id: 'feelings', ... ['feelings'] }
   ];
 })();

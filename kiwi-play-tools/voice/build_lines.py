@@ -111,6 +111,11 @@ for c in cnames:
     say(c)
     for L in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         say("%s is %s" % (L, c))
+# jigsaw puzzle
+say("Make the picture! Drag the pieces into the puzzle.")
+say("It fits!")
+say("Try another spot.")
+win("You did the puzzle!")
 say("Hmm, look at the letter again.")
 say("Hmm, look at the number again.")
 
