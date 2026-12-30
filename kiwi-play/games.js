@@ -577,6 +577,11 @@
   const many = (n, f) => { let s = ''; for (let i = 0; i < n; i++) s += f(i); return s; };
   const BOOKC = ['#4A6FA5', '#9CC9C0', '#E08A3C', '#C9473A', '#EBC34F', '#8A6FB0'];
   const SCENES = {
+    // Dec 30: picture-book backdrop made with Hugging Face (art/scenes/park.jpg); hidden things are tinted to the color under each spot
+    meadow: {
+      art: '<image href="art/scenes/park.jpg" x="0" y="0" width="800" height="600" preserveAspectRatio="xMidYMid slice"/>',
+      spots: [[163, 179, '#CEDB8C'], [261, 207, '#CEDB8B'], [110, 135, '#CEDB8B'], [489, 65, '#D5F0F4'], [707, 125, '#FFFFFF'], [380, 60, '#D5F1F4'], [109, 467, '#EAEFAF'], [283, 424, '#EAEFAF'], [380, 470, '#FFF0DD'], [734, 380, '#EAEFAF'], [435, 516, '#B3CF82'], [136, 516, '#AAC97C'], [516, 437, '#C6EBF3'], [647, 505, '#E1AE73'], [435, 283, '#DAE4A2'], [630, 266, '#BED88C'], [717, 299, '#97BB7B'], [560, 350, '#EAEFAF'], [80, 560, '#EAEFAF'], [740, 560, '#FFF0DD']]
+    },
     park: {
       art: '<rect width="800" height="600" fill="#CFE4EE"/><circle cx="700" cy="85" r="46" fill="#F2D27E"' + OL + '/>' +
         '<path d="M130 112 C100 112 100 76 136 76 C140 46 190 42 202 70 C220 52 265 62 258 92 C285 94 282 124 256 124 H140 Z" fill="#FFFFFF"' + OL + '/>' +

@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.30.0';
+  const APP_VERSION = '1.31.0';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -249,10 +249,10 @@
   }
 
   function areaArt(a) {
-    if (a.id === 'letters') return '<div class="tile-art" style="background:' + a.tint + '"><span class="aa">Aa</span></div>';
-    if (a.id === 'numbers') return '<div class="tile-art dots" style="background:' + a.tint + '"><i></i><i></i><i></i><i></i><i></i><i class="e"></i></div>';
+    if (a.id === 'letters') return '<div class="tile-art" style="background:' + a.tint + '"><img class="tile-img" src="art/tiles/letters.png" alt=""></div>';
+    if (a.id === 'numbers') return '<div class="tile-art" style="background:' + a.tint + '"><img class="tile-img" src="art/tiles/numbers.png" alt=""></div>';
     if (a.id === 'words') return '<div class="tile-art" style="background:' + a.tint + '">' + ART.pic('cat') + '</div>';
-    if (a.id === 'puzzles') return '<div class="tile-art" style="background:' + a.tint + '"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="42" cy="42" r="25" fill="#FFFFFF" stroke="#2F6F6A" stroke-width="9"/><path d="M61 61 L86 86" stroke="#2F6F6A" stroke-width="12" stroke-linecap="round"/><path d="M34 46 C30 40 32 30 42 30 C52 30 54 40 50 46 L42 54 Z" fill="#C9473A"/></svg></div>';
+    if (a.id === 'puzzles') return '<div class="tile-art" style="background:' + a.tint + '"><img class="tile-img" src="art/tiles/puzzles.png" alt=""></div>';
     if (a.id === 'stories') return '<div class="tile-art" style="background:' + a.tint + '">' + ART.pic('book') + '</div>';
     if (a.id === 'make') return '<div class="tile-art" style="background:' + a.tint + '"><img class="tile-img" src="art/tiles/make.png" alt=""></div>';
     return '<div class="tile-art" style="background:' + a.tint + '">' + ART.face('happy') + '</div>';
@@ -609,7 +609,7 @@
   }
 
   /* ---------- offline check (grown-ups) ---------- */
-  const OFFLINE_FILES = ['index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png'];
+  const OFFLINE_FILES = ['index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png', 'art/tiles/letters.png', 'art/tiles/numbers.png', 'art/tiles/puzzles.png', 'art/pages/whale.png', 'art/pages/space.png', 'art/scenes/park.jpg'];
   function offlineStatus() {
     if (!('caches' in window) || !navigator.serviceWorker) return Promise.resolve(null);
     return caches.keys().then((ks) => { const k = ks.filter((x) => x.indexOf('jla-') === 0).pop(); if (!k) return { ok: false, have: 0 }; return caches.open(k).then((c) => Promise.all(OFFLINE_FILES.map((f) => c.match(f, { ignoreSearch: true })))).then((r) => ({ ok: r.every(Boolean), have: r.filter(Boolean).length })); }).catch(() => null);
@@ -654,7 +654,9 @@
     mixer: { src: 'art/pages/mixer.png', w: 1200, h: 797 },
     tractor: { src: 'art/pages/tractor.png', w: 1200, h: 984 },
     digger: { src: 'art/pages/digger.png', w: 1200, h: 952 },
-    tow: { src: 'art/pages/tow.png', w: 1200, h: 828 }
+    tow: { src: 'art/pages/tow.png', w: 1200, h: 828 },
+    whale: { src: 'art/pages/whale.png', w: 1200, h: 760 },
+    space: { src: 'art/pages/space.png', w: 1200, h: 779 }
   };
   const aiRect = (p) => { const s = Math.min(DW * 0.94 / p.w, DH * 0.94 / p.h), w = p.w * s, h = p.h * s; return [(DW - w) / 2, (DH - h) / 2, w, h]; };
   Object.keys(AI_PAGES).forEach((k) => {
@@ -913,7 +915,7 @@
   /* Grown-ups "Load newest version": pulls every file fresh from the website (skipping all caches), swaps it into the
      tablet's offline copy, updates the offline helper, then restarts the app in place. If any file fails to download,
      nothing is changed, so the working offline copy is never half-replaced. Settings, log and drawings are untouched. */
-  const SITE_FILES = ['./', 'index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png'];
+  const SITE_FILES = ['./', 'index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png', 'art/tiles/letters.png', 'art/tiles/numbers.png', 'art/tiles/puzzles.png', 'art/pages/whale.png', 'art/pages/space.png', 'art/scenes/park.jpg'];
   async function hardRefresh(btn) {
     const status = (t) => { btn.textContent = t; };
     if (!navigator.onLine) { status('Offline — connect to Wi-Fi'); return; }
