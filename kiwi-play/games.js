@@ -778,9 +778,9 @@
   window.TRACE_SHAPES = LETTERS; // used by tests
 
   /* ---------------- Puzzles: jigsaw (drag the pieces into the picture) ---------------- */
-  // Real jigsaw shapes with tabs. Starts at 4 pieces, then 6, then 8 as he finishes puzzles.
+  // Real jigsaw shapes with tabs. Starts at 6 pieces, then 8, 9 and 12 as he finishes puzzles (2 puzzles per step).
   // Pieces wait in a tray on the LEFT (he is left-handed, so his hand doesn't cover the picture), the board is on the right.
-  const JIG_SIZES = [[2, 2], [3, 2], [4, 2]];
+  const JIG_SIZES = [[3, 2], [4, 2], [3, 3], [4, 3]];
   function jigEdge(ax, ay, bx, by, dir, s) {
     // straight edge from a to b, with a knob in the middle pushed out by dir (+1 / -1, 0 = flat)
     if (!dir) return ' L' + bx + ' ' + by;
@@ -793,8 +793,8 @@
     id: 'jigsaw', area: 'puzzles', title: 'Jigsaw puzzle',
     render(ctx) {
       const p = ctx.prog; p.i = (p.i || 0) + 1; p.won = p.won || 0;
-      const lvl = Math.min(JIG_SIZES.length - 1, Math.floor(p.won / 2)); // 2 puzzles at 4 pieces, 2 at 6, then 8
-      const [cols, rows] = lvl === 2 && Math.random() < 0.3 ? JIG_SIZES[1] : JIG_SIZES[lvl];
+      const lvl = Math.min(JIG_SIZES.length - 1, Math.floor((p.won || 0) / 2)); // 2 puzzles at 6 pieces, 2 at 8, 2 at 9, then 12
+      const [cols, rows] = lvl >= 2 && Math.random() < 0.25 ? JIG_SIZES[lvl - 1] : JIG_SIZES[lvl]; // now and then an easier one
       const names = Object.keys(SCENES); const sceneKey = names[(p.i - 1) % names.length]; ctx.saveProg();
       const art = SCENES[sceneKey].art;
       const BW = 720, BH = 540, BX = 650, BY = 140, w = BW / cols, h = BH / rows, s = Math.min(w, h);
@@ -822,7 +822,7 @@
       h0 += '</defs>';
       // the board: a faint copy of the picture and the piece outlines, so he can see where things go
       h0 += '<rect x="' + (BX - 8) + '" y="' + (BY - 8) + '" width="' + (BW + 16) + '" height="' + (BH + 16) + '" rx="14" fill="#F4F1E8" stroke="#C9D3D0" stroke-width="4"/>';
-      h0 += '<g opacity="0.22" transform="translate(' + BX + ' ' + BY + ') scale(' + (BW / 800) + ')">' + art + '</g>';
+      h0 += '<g opacity="' + (cols * rows >= 9 ? 0.14 : 0.2) + '" transform="translate(' + BX + ' ' + BY + ') scale(' + (BW / 800) + ')">' + art + '</g>';
       h0 += '<g fill="none" stroke="#9AABA7" stroke-width="3" stroke-dasharray="10 8">' + pieces.map((q) => '<path transform="translate(' + (BX + q.c * w) + ' ' + (BY + q.r * h) + ')" d="' + shape(q.r, q.c) + '"/>').join('') + '</g>';
       h0 += '<rect x="16" y="16" width="590" height="768" rx="22" fill="#E7EEEC"/>';
       svg.innerHTML = h0;
