@@ -1,7 +1,7 @@
 /* Kiwi Play — app shell: boot, home, game bar, pause, done/rest screens, grown-ups area, log, offline. */
 (function () {
   'use strict';
-  const APP_VERSION = '1.34.0';
+  const APP_VERSION = '1.35.1';
   const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { const v = localStorage.getItem('jla.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -610,7 +610,7 @@
   }
 
   /* ---------- offline check (grown-ups) ---------- */
-  const OFFLINE_FILES = ['index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png', 'art/tiles/letters.png', 'art/tiles/numbers.png', 'art/tiles/puzzles.png', 'art/pages/whale.png', 'art/pages/space.png', 'art/scenes/park.jpg'];
+  const OFFLINE_FILES = ['index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png', 'art/tiles/letters.png', 'art/tiles/numbers.png', 'art/tiles/puzzles.png', 'art/pages/whale.png', 'art/pages/space.png', 'art/scenes/park.jpg', 'art/pages/octopus.png', 'art/pages/seaturtle.png', 'art/pages/basketball.png', 'art/pages/baseball.png', 'art/pages/racecar.png', 'art/scenes/farm.jpg', 'art/scenes/beach.jpg'];
   function offlineStatus() {
     if (!('caches' in window) || !navigator.serviceWorker) return Promise.resolve(null);
     return caches.keys().then((ks) => { const k = ks.filter((x) => x.indexOf('jla-') === 0).pop(); if (!k) return { ok: false, have: 0 }; return caches.open(k).then((c) => Promise.all(OFFLINE_FILES.map((f) => c.match(f, { ignoreSearch: true })))).then((r) => ({ ok: r.every(Boolean), have: r.filter(Boolean).length })); }).catch(() => null);
@@ -657,7 +657,12 @@
     digger: { src: 'art/pages/digger.png', w: 1200, h: 952 },
     tow: { src: 'art/pages/tow.png', w: 1200, h: 828 },
     whale: { src: 'art/pages/whale.png', w: 1200, h: 760 },
-    space: { src: 'art/pages/space.png', w: 1200, h: 779 }
+    space: { src: 'art/pages/space.png', w: 1200, h: 779 },
+    octopus: { src: 'art/pages/octopus.png', w: 1200, h: 1107 },
+    seaturtle: { src: 'art/pages/seaturtle.png', w: 1200, h: 576 },
+    basketball: { src: 'art/pages/basketball.png', w: 1200, h: 793 },
+    baseball: { src: 'art/pages/baseball.png', w: 1200, h: 779 },
+    racecar: { src: 'art/pages/racecar.png', w: 1200, h: 595 }
   };
   const aiRect = (p) => { const s = Math.min(DW * 0.94 / p.w, DH * 0.94 / p.h), w = p.w * s, h = p.h * s; return [(DW - w) / 2, (DH - h) / 2, w, h]; };
   Object.keys(AI_PAGES).forEach((k) => {
@@ -700,12 +705,13 @@
   function studio(pic) {
     freeArtUrls();
     const cur = pic || { id: 'p' + Date.now(), template: null, png: null, updated: Date.now() };
-    const el = $('<div class="screen dr">' +
+    // house top-left and pictures top-right, in the same spots as every other screen (parent, Dec 31)
+    const el = $('<div class="screen dr"><div class="bar"><button class="round-btn" id="home" aria-label="Back">' + ART.icon.home + '</button><div></div><button class="round-btn" id="gal" aria-label="My pictures">' + DI.gallery + '</button></div><div class="dr-body">' +
       '<div class="dr-paperbox"><div class="dr-paper"><canvas width="' + DW + '" height="' + DH + '"></canvas>' + (cur.template ? tplSvg(cur.template) : '') + '</div></div>' +
-      '<div class="dr-tools"><div class="dr-row dr-nav"><button class="round-btn" id="home" aria-label="Back">' + ART.icon.home + '</button><button class="round-btn" id="gal" aria-label="My pictures">' + DI.gallery + '</button></div>' +
+      '<div class="dr-tools">' +
       '<div class="dr-colors"></div>' +
       '<div class="dr-row"><div class="dr-sizes"></div><button class="kid-btn go" id="new" aria-label="New page">' + DI.plus + '</button></div>' +
-      '<div class="dr-row"><button class="kid-btn plain" id="eraser" aria-label="Eraser">' + DI.eraser + '</button><button class="kid-btn plain" id="undo" aria-label="Undo">' + DI.undo + '</button></div></div></div>');
+      '<div class="dr-row"><button class="kid-btn plain" id="eraser" aria-label="Eraser">' + DI.eraser + '</button><button class="kid-btn plain" id="undo" aria-label="Undo">' + DI.undo + '</button></div></div></div></div>');
     show('draw', el);
     const cv = el.querySelector('canvas'), cx = cv.getContext('2d');
     let base = null; const strokes = []; let live = null, dirty = false, saveT = null;
@@ -916,7 +922,7 @@
   /* Grown-ups "Load newest version": pulls every file fresh from the website (skipping all caches), swaps it into the
      tablet's offline copy, updates the offline helper, then restarts the app in place. If any file fails to download,
      nothing is changed, so the working offline copy is never half-replaced. Settings, log and drawings are untouched. */
-  const SITE_FILES = ['./', 'index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png', 'art/tiles/letters.png', 'art/tiles/numbers.png', 'art/tiles/puzzles.png', 'art/pages/whale.png', 'art/pages/space.png', 'art/scenes/park.jpg'];
+  const SITE_FILES = ['./', 'index.html', 'style.css', 'art.js', 'cbn.js', 'games.js', 'pages.js', 'app.js', 'lessons.json', 'stories.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'art/pages/firetruck.png', 'art/pages/dumptruck.png', 'art/pages/starhero.png', 'art/pages/garbage.png', 'art/pages/mixer.png', 'art/pages/tractor.png', 'art/pages/digger.png', 'art/pages/tow.png', 'art/tiles/make.png', 'art/tiles/letters.png', 'art/tiles/numbers.png', 'art/tiles/puzzles.png', 'art/pages/whale.png', 'art/pages/space.png', 'art/scenes/park.jpg', 'art/pages/octopus.png', 'art/pages/seaturtle.png', 'art/pages/basketball.png', 'art/pages/baseball.png', 'art/pages/racecar.png', 'art/scenes/farm.jpg', 'art/scenes/beach.jpg'];
   async function hardRefresh(btn) {
     const status = (t) => { btn.textContent = t; };
     if (!navigator.onLine) { status('Offline — connect to Wi-Fi'); return; }

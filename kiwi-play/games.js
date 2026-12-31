@@ -577,6 +577,9 @@
   const many = (n, f) => { let s = ''; for (let i = 0; i < n; i++) s += f(i); return s; };
   const BOOKC = ['#4A6FA5', '#9CC9C0', '#E08A3C', '#C9473A', '#EBC34F', '#8A6FB0'];
   const SCENES = {
+    // Dec 31: more Hugging Face backdrops (also used by the jigsaw)
+    farmland: { art: '<image href="art/scenes/farm.jpg" x="0" y="0" width="800" height="600" preserveAspectRatio="xMidYMid slice"/>', spots: [[100, 90, '#D4F6FF'], [400, 80, '#D4F6FF'], [700, 110, '#D4F6FF'], [170, 170, '#BDD486'], [250, 230, '#BCD486'], [60, 285, '#C4DEA6'], [560, 305, '#DF6055'], [215, 340, '#EAC77B'], [300, 420, '#F5FFA6'], [500, 500, '#F4FFA5'], [700, 470, '#F5FFA6'], [150, 560, '#F5FFA6'], [400, 560, '#F5FFA6'], [100, 470, '#BEECFF'], [720, 285, '#F5F281'], [640, 400, '#F4FEA5'], [450, 300, '#EFF694']] },
+    beach: { art: '<image href="art/scenes/beach.jpg" x="0" y="0" width="800" height="600" preserveAspectRatio="xMidYMid slice"/>', spots: [[150, 80, '#D3FAFF'], [400, 120, '#D3FAFF'], [600, 60, '#D3FAFF'], [300, 200, '#D3FAFF'], [550, 220, '#D3FAFF'], [80, 280, '#FFFFFA'], [220, 300, '#FFFEFA'], [700, 340, '#FFFEFA'], [450, 400, '#68DDF8'], [650, 395, '#65D9F6'], [140, 385, '#FDDF9B'], [100, 500, '#FFEAA9'], [300, 560, '#FFEAA9'], [500, 520, '#FFEAA9'], [700, 540, '#FFEAA9'], [600, 470, '#CDEBF4'], [250, 475, '#F7D083'], [352, 488, '#F14512']] },
     // Dec 30: picture-book backdrop made with Hugging Face (art/scenes/park.jpg); hidden things are tinted to the color under each spot
     meadow: {
       art: '<image href="art/scenes/park.jpg" x="0" y="0" width="800" height="600" preserveAspectRatio="xMidYMid slice"/>',

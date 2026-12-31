@@ -434,3 +434,9 @@ h1 { margin: 0; font-size: 48px; font-weight: 700; }
 .jg-piece { cursor: grab; }
 .jg-piece.lift { filter: drop-shadow(0 8px 10px rgba(31,59,57,.35)); }
 .jg-piece.placed { pointer-events: none; }
+
+/* v1.35.1: drawing studio uses the same top bar as every other screen (house top-left, pictures top-right) */
+.screen.dr { flex-direction: column; padding: 28px 40px; gap: 18px; }
+.dr-body { flex: 1; min-height: 0; display: flex; gap: 18px; }
+.dr-body .dr-tools { justify-content: center; }
+.dr-body .dr-paper { height: 100%; width: auto; max-width: 100%; aspect-ratio: 10 / 7; }
