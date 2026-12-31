@@ -116,6 +116,10 @@ say("Make the picture! Drag the pieces into the puzzle.")
 say("It fits!")
 say("Try another spot.")
 win("You did the puzzle!")
+# animal shape puzzles
+for a in ("whale", "fish", "turtle", "elephant", "dinosaur"):
+    say("Make the %s! Drag the pieces into the shape." % a)
+    win("You made the %s!" % a)
 say("Hmm, look at the letter again.")
 say("Hmm, look at the number again.")
 

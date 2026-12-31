@@ -780,7 +780,9 @@
   /* ---------------- Puzzles: jigsaw (drag the pieces into the picture) ---------------- */
   // Real jigsaw shapes with tabs. Starts at 6 pieces, then 8, 9 and 12 as he finishes puzzles (2 puzzles per step).
   // Pieces wait in a tray on the LEFT (he is left-handed, so his hand doesn't cover the picture), the board is on the right.
-  const JIG_SIZES = [[3, 2], [4, 2], [3, 3], [4, 3]];
+  // Difficulty follows how he is doing, not how many he has finished: 3 smooth puzzles in a row (0–1 wrong drops) -> one step harder;
+  // a puzzle with lots of wrong drops -> one step easier. Top size is 9 pieces.
+  const JIG_SIZES = [[2, 2], [3, 2], [4, 2], [3, 3]];
   function jigEdge(ax, ay, bx, by, dir, s) {
     // straight edge from a to b, with a knob in the middle pushed out by dir (+1 / -1, 0 = flat)
     if (!dir) return ' L' + bx + ' ' + by;
@@ -789,12 +791,128 @@
     return ' L' + P(0.34, 0) + ' C' + P(0.42, 0) + ' ' + P(0.44, 0.06) + ' ' + P(0.39, 0.12) + ' C' + P(0.32, 0.21) + ' ' + P(0.39, 0.3) + ' ' + P(0.5, 0.3) +
       ' C' + P(0.61, 0.3) + ' ' + P(0.68, 0.21) + ' ' + P(0.61, 0.12) + ' C' + P(0.56, 0.06) + ' ' + P(0.58, 0) + ' ' + P(0.66, 0) + ' L' + bx + ' ' + by;
   }
+
+  function jigAdapt(p, misses, n) {
+    if (typeof p.jl !== 'number') p.jl = 1;
+    if (misses <= 1) { p.good = (p.good || 0) + 1; if (p.good >= 3) { p.jl = Math.min(JIG_SIZES.length - 1, p.jl + 1); p.good = 0; } }
+    else if (misses >= Math.max(3, Math.ceil(n * 0.75))) { p.jl = Math.max(0, p.jl - 1); p.good = 0; }
+    else p.good = 0;
+  }
+
+  /* ---------------- Puzzles: animal shapes ----------------
+     The animal is cut into its natural parts (body, head, legs, tail…), like a wooden peg puzzle.
+     Parts drawn in an 800 x 600 frame; each part: d = path around its own (0,0), at = where it sits, z = stacking order.
+     Parts with the same kind (legs) can go in any matching spot. */
+  const circ = (r) => 'M' + (-r) + ' 0 A' + r + ' ' + r + ' 0 1 0 ' + r + ' 0 A' + r + ' ' + r + ' 0 1 0 ' + (-r) + ' 0 Z';
+  const ovl = (rx, ry) => 'M' + (-rx) + ' 0 A' + rx + ' ' + ry + ' 0 1 0 ' + rx + ' 0 A' + rx + ' ' + ry + ' 0 1 0 ' + (-rx) + ' 0 Z';
+  const leg = (w, h) => 'M' + (-w / 2) + ' 0 H' + (w / 2) + ' V' + (h - 12) + ' Q' + (w / 2) + ' ' + h + ' ' + (w / 2 - 12) + ' ' + h + ' H' + (-w / 2 + 12) + ' Q' + (-w / 2) + ' ' + h + ' ' + (-w / 2) + ' ' + (h - 12) + ' Z';
+  const eye = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="9" fill="#1F3B39"/><circle cx="' + (x + 3) + '" cy="' + (y - 3) + '" r="3" fill="#fff"/>';
+  const ANIMALS = {
+    whale: { name: 'whale', parts: [
+      { k: 'tail', d: 'M-30 40 C10 0 60 -60 110 -90 C122 -30 104 10 72 30 C112 50 132 100 122 150 C72 120 22 84 -30 76 Z', at: [640, 270], fill: '#3F5F8F', z: 1 },
+      { k: 'body', d: 'M-250 0 C-250 -120 -60 -170 100 -140 C220 -120 285 -40 285 30 C285 100 200 130 80 130 H-150 C-220 130 -250 80 -250 0 Z', at: [360, 320], fill: '#4A6FA5', z: 2, decor: eye(-170, -30) + '<path d="M-205 40 C-170 70 -120 74 -90 55" stroke="#1F3B39" stroke-width="5" fill="none" stroke-linecap="round"/>' },
+      { k: 'fin', d: 'M-40 0 C-30 60 20 90 75 95 C55 50 35 20 25 0 Z', at: [370, 440], fill: '#3F5F8F', z: 3 },
+      { k: 'spout', d: 'M0 0 C-30 -40 -80 -50 -110 -40 C-80 -72 -30 -72 0 -42 C30 -72 80 -72 110 -40 C80 -50 30 -40 0 0 Z', at: [300, 178], fill: '#9CC6E4', z: 3 }
+    ] },
+    fish: { name: 'fish', parts: [
+      { k: 'tail', d: 'M-30 0 L120 -115 C142 -40 142 40 120 115 Z', at: [590, 300], fill: '#D9772E', z: 1 },
+      { k: 'top', d: 'M-90 12 C-50 -72 60 -84 96 12 Z', at: [370, 192], fill: '#EBC34F', z: 1 },
+      { k: 'bottom', d: 'M-55 -12 C-35 52 35 62 66 -12 Z', at: [400, 412], fill: '#EBC34F', z: 1 },
+      { k: 'body', d: ovl(210, 125), at: [380, 300], fill: '#E08A3C', z: 2, decor: eye(-130, -25) + '<path d="M-40 -110 C10 -40 10 40 -40 110" stroke="#C9473A" stroke-width="16" fill="none" opacity=".55"/>' }
+    ] },
+    turtle: { name: 'turtle', parts: [
+      { k: 'leg', d: leg(66, 96), at: [270, 340], fill: '#9BB56A', z: 1 }, { k: 'leg', d: leg(66, 96), at: [355, 348], fill: '#9BB56A', z: 1 },
+      { k: 'leg', d: leg(66, 96), at: [445, 348], fill: '#9BB56A', z: 1 }, { k: 'leg', d: leg(66, 96), at: [530, 340], fill: '#9BB56A', z: 1 },
+      { k: 'tail', d: 'M14 -14 L-56 8 L14 26 Z', at: [190, 352], fill: '#9BB56A', z: 1 },
+      { k: 'head', d: 'M-50 -10 C-50 -60 -10 -80 30 -80 C80 -80 110 -40 110 0 C110 40 70 60 30 60 C-10 60 -50 40 -50 -10 Z', at: [640, 310], fill: '#9BB56A', z: 1, decor: eye(55, -20) },
+      { k: 'shell', d: 'M-210 60 C-210 -90 -110 -155 0 -155 C110 -155 210 -90 210 60 Z', at: [400, 300], fill: '#6F8F45', z: 2, decor: '<path d="M-70 -80 L0 -110 L70 -80 L80 0 L0 40 L-80 0 Z" fill="#8FAE5C" stroke="#1F3B39" stroke-width="5"/>' }
+    ] },
+    elephant: { name: 'elephant', parts: [
+      { k: 'tail', d: 'M0 0 C-40 10 -60 50 -70 92 L-54 97 C-45 60 -30 32 6 22 Z', at: [178, 270], fill: '#8FA09C', z: 1 },
+      { k: 'leg', d: leg(66, 140), at: [245, 362], fill: '#8FA09C', z: 1 }, { k: 'leg', d: leg(66, 140), at: [325, 372], fill: '#8FA09C', z: 1 },
+      { k: 'leg', d: leg(66, 140), at: [420, 372], fill: '#8FA09C', z: 1 }, { k: 'leg', d: leg(66, 140), at: [500, 362], fill: '#8FA09C', z: 1 },
+      { k: 'body', d: ovl(195, 122), at: [365, 300], fill: '#9AABA7', z: 2 },
+      { k: 'head', d: circ(92) + ' M40 30 C92 84 104 156 84 214 L52 208 C66 154 56 106 10 60 Z', at: [585, 245], fill: '#9AABA7', z: 3, decor: '<circle r="88" fill="#9AABA7"/>' + eye(30, -20) },
+      { k: 'ear', d: 'M-50 -72 C-130 -62 -142 60 -55 82 C-12 60 -12 -50 -50 -72 Z', at: [548, 248], fill: '#C9B6BE', z: 4 }
+    ] },
+    dino: { name: 'dinosaur', parts: [
+      { k: 'tail', d: 'M30 -44 C-50 -44 -140 -6 -205 42 C-130 32 -60 32 40 40 Z', at: [228, 336], fill: '#6F8F45', z: 1 },
+      { k: 'leg', d: leg(60, 125), at: [285, 375], fill: '#6F8F45', z: 1 }, { k: 'leg', d: leg(60, 125), at: [350, 385], fill: '#6F8F45', z: 1 },
+      { k: 'leg', d: leg(60, 125), at: [425, 385], fill: '#6F8F45', z: 1 }, { k: 'leg', d: leg(60, 125), at: [485, 375], fill: '#6F8F45', z: 1 },
+      { k: 'neck', d: 'M-44 34 C-4 -60 26 -150 58 -192 C78 -218 132 -218 152 -196 C168 -176 152 -154 126 -150 C100 -146 96 -120 86 -90 C72 -40 62 10 42 62 Z', at: [522, 262], fill: '#7E9A4F', z: 2, decor: eye(118, -186) },
+      { k: 'body', d: ovl(175, 102), at: [385, 320], fill: '#7E9A4F', z: 3 }
+    ] }
+  };
+  const ANIMAL_EASY = ['whale', 'fish'];
+  function animalPuzzle(ctx) {
+    const p = ctx.prog; p.ai = (p.ai || 0) + 1;
+    const pool = (typeof p.jl === 'number' && p.jl <= 0) ? ANIMAL_EASY : Object.keys(ANIMALS); // struggling -> 4-piece animals
+    const key = pool[(p.ai - 1) % pool.length]; ctx.saveProg();
+    const A = ANIMALS[key];
+    const BX = 650, BY = 140, K = 0.9; // 800x600 frame shown at 720x540 on the board
+    ctx.root.innerHTML = '';
+    const wrap = $('<div class="play"><div class="main card jg-area"></div></div>'); ctx.root.appendChild(wrap);
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 1400 800'); svg.setAttribute('class', 'jg-svg');
+    wrap.querySelector('.jg-area').appendChild(svg);
+    const parts = A.parts.map((q, i) => Object.assign({ i }, q)).sort((a, b) => a.z - b.z);
+    // board: the animal's shadow with dashed part lines
+    let h0 = '<rect x="' + (BX - 8) + '" y="' + (BY - 8) + '" width="736" height="556" rx="14" fill="#F4F1E8" stroke="#C9D3D0" stroke-width="4"/>';
+    h0 += '<g transform="translate(' + BX + ' ' + BY + ') scale(' + K + ')">' + parts.map((q) => '<path transform="translate(' + q.at[0] + ' ' + q.at[1] + ')" d="' + q.d + '" fill="#DDE4E2" stroke="#9AABA7" stroke-width="4" stroke-dasharray="12 9"/>').join('') + '</g>';
+    h0 += '<rect x="16" y="16" width="590" height="768" rx="22" fill="#E7EEEC"/>';
+    svg.innerHTML = h0;
+    const layer = document.createElementNS(NS, 'g'); svg.appendChild(layer); // placed parts, kept in z order
+    const order = shuffle(parts);
+    const colsT = 2, rowsT = Math.ceil(order.length / colsT), cellW = 590 / colsT, cellH = 768 / rowsT;
+    const slots = parts.map((q) => ({ k: q.k, at: q.at, z: q.z, used: false }));
+    const put = (q, x, y, k) => { q.x = x; q.y = y; q.k2 = k; q.g.setAttribute('transform', 'translate(' + x + ' ' + y + ') scale(' + k + ')'); };
+    order.forEach((q, n) => {
+      const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'jg-piece');
+      g.innerHTML = '<path d="' + q.d + '" fill="' + q.fill + '" stroke="#2B3B39" stroke-width="5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' + (q.decor || '');
+      svg.appendChild(g); q.g = g;
+      const bb = g.getBBox(); q.bcx = bb.x + bb.width / 2; q.bcy = bb.y + bb.height / 2;
+      const ts = Math.min(K, (cellW - 30) / bb.width, (cellH - 30) / bb.height);
+      const cx = 16 + (n % colsT + 0.5) * cellW, cy = 16 + (Math.floor(n / colsT) + 0.5) * cellH;
+      q.home = [cx - q.bcx * ts, cy - q.bcy * ts, ts]; put(q, ...q.home);
+    });
+    const toSvg = (e) => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+    let drag = null, placed = 0, misses = 0, finished = false;
+    order.forEach((q) => {
+      q.g.addEventListener('pointerdown', (e) => {
+        if (q.done || finished || drag) return; e.preventDefault(); const pt = toSvg(e); drag = { id: e.pointerId, q };
+        svg.appendChild(q.g); q.g.classList.add('lift'); try { q.g.setPointerCapture(e.pointerId); } catch (_) {}
+        put(q, pt.x - q.bcx * K, pt.y - q.bcy * K, K);
+      });
+      q.g.addEventListener('pointermove', (e) => { if (!drag || drag.q !== q || e.pointerId !== drag.id) return; const pt = toSvg(e); put(q, pt.x - q.bcx * K, pt.y - q.bcy * K, K); });
+      const drop = (e) => {
+        if (!drag || drag.q !== q || e.pointerId !== drag.id) return; drag = null; q.g.classList.remove('lift');
+        // nearest free spot of the same kind
+        let best = null, bd = 1e9;
+        slots.forEach((s) => { if (s.used || s.k !== q.k) return; const tx = BX + s.at[0] * K, ty = BY + s.at[1] * K, d = Math.hypot(q.x - tx, q.y - ty); if (d < bd) { bd = d; best = s; } });
+        if (best && bd < 70) {
+          best.used = true; q.done = true; placed++; put(q, BX + best.at[0] * K, BY + best.at[1] * K, K); q.g.classList.add('placed');
+          const after = [...layer.children].find((c) => +c.dataset.z > best.z); q.g.dataset.z = best.z; layer.insertBefore(q.g, after || null);
+          if (placed === order.length) { finished = true; ctx.winText = 'You made the ' + A.name + '!'; ctx.win({ pieces: order.length, picture: key, misses }); }
+          else if (placed === 1) ctx.msg('It fits!');
+        } else {
+          const cx = q.x + q.bcx * K, cy = q.y + q.bcy * K;
+          if (cx > BX && cx < BX + 720 && cy > BY && cy < BY + 540) { misses++; ctx.miss(); ctx.msg('Try another spot.'); }
+          put(q, ...q.home);
+        }
+      };
+      q.g.addEventListener('pointerup', drop); q.g.addEventListener('pointercancel', drop);
+    });
+    ctx.say('Make the ' + A.name + '! Drag the pieces into the shape.');
+  }
   const jigsaw = {
     id: 'jigsaw', area: 'puzzles', title: 'Jigsaw puzzle',
     render(ctx) {
-      const p = ctx.prog; p.i = (p.i || 0) + 1; p.won = p.won || 0;
-      const lvl = Math.min(JIG_SIZES.length - 1, Math.floor((p.won || 0) / 2)); // 2 puzzles at 6 pieces, 2 at 8, 2 at 9, then 12
-      const [cols, rows] = lvl >= 2 && Math.random() < 0.25 ? JIG_SIZES[lvl - 1] : JIG_SIZES[lvl]; // now and then an easier one
+      const p = ctx.prog; p.i = (p.i || 0) + 1;
+      if (p.i % 2 === 0) return animalPuzzle(ctx); // every other puzzle is an animal shape
+      if (typeof p.jl !== 'number') p.jl = 1; // start at 6 pieces
+      const lvl = Math.max(0, Math.min(JIG_SIZES.length - 1, p.jl));
+      const [cols, rows] = JIG_SIZES[lvl];
+      let misses = 0;
       const names = Object.keys(SCENES); const sceneKey = names[(p.i - 1) % names.length]; ctx.saveProg();
       const art = SCENES[sceneKey].art;
       const BW = 720, BH = 540, BX = 650, BY = 140, w = BW / cols, h = BH / rows, s = Math.min(w, h);
@@ -862,13 +980,13 @@
             place(q, q.tx, q.ty, 1); q.done = true; placed++; q.g.classList.add('placed');
             svg.insertBefore(q.g, svg.querySelector('.jg-piece'));
             if (placed === order.length) {
-              finished = true; p.won++; ctx.saveProg();
+              finished = true; jigAdapt(p, misses, order.length); ctx.saveProg();
               svg.querySelectorAll('.jg-piece path').forEach((el) => el.setAttribute('stroke-opacity', '0.15'));
               ctx.winText = 'You did the puzzle!'; ctx.win({ pieces: order.length, picture: sceneKey });
             } else if (placed === 1) ctx.msg('It fits!');
           } else {
             const onBoard = q.x + w > BX && q.x < BX + BW && q.y + h > BY && q.y < BY + BH;
-            if (onBoard) { ctx.miss(); ctx.msg('Try another spot.'); }
+            if (onBoard) { misses++; ctx.miss(); ctx.msg('Try another spot.'); }
             toTray(q); // back to its place in the tray
           }
         };
